@@ -1799,6 +1799,102 @@
 "target": 5625,
 "src": "live",
 "mode": "bear"
+},
+{
+"date": "2026-11-30",
+"code": "4452",
+"name": "花王",
+"setup": "pullback",
+"score": 100,
+"entry": 4102,
+"stop": 3870,
+"target": 4566,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-11-30",
+"code": "6758",
+"name": "ソニーグループ",
+"setup": "pullback",
+"score": 93.4,
+"entry": 4462,
+"stop": 4147,
+"target": 5090,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-11-30",
+"code": "8725",
+"name": "MS&AD",
+"setup": "pullback",
+"score": 93.4,
+"entry": 5440,
+"stop": 5155,
+"target": 6005,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-11-30",
+"code": "7203",
+"name": "トヨタ自動車",
+"setup": "pullback",
+"score": 90.1,
+"entry": 3409,
+"stop": 3310,
+"target": 3608,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-11-30",
+"code": "7751",
+"name": "キヤノン",
+"setup": "pullback",
+"score": 90.1,
+"entry": 4999,
+"stop": 4760,
+"target": 5480,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-11-30",
+"code": "8113",
+"name": "ユニ・チャーム",
+"setup": "pullback",
+"score": 84.0,
+"entry": 1078,
+"stop": 1030,
+"target": 1175,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-11-30",
+"code": "4911",
+"name": "資生堂",
+"setup": "pullback",
+"score": 82.0,
+"entry": 4247,
+"stop": 4043,
+"target": 4655,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-11-30",
+"code": "9201",
+"name": "日本航空",
+"setup": "pullback",
+"score": 80.4,
+"entry": 3536,
+"stop": 3407,
+"target": 3795,
+"src": "live",
+"mode": "bear"
 }
 ]
 }
