@@ -1895,6 +1895,126 @@
 "target": 3795,
 "src": "live",
 "mode": "bear"
+},
+{
+"date": "2026-12-01",
+"code": "8766",
+"name": "東京海上HD",
+"setup": "pullback",
+"score": 92.4,
+"entry": 613.4,
+"stop": 576.1,
+"target": 687.9,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-01",
+"code": "4452",
+"name": "花王",
+"setup": "pullback",
+"score": 92.1,
+"entry": 4141,
+"stop": 3879,
+"target": 4665,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-01",
+"code": "8113",
+"name": "ユニ・チャーム",
+"setup": "pullback",
+"score": 87.3,
+"entry": 1092,
+"stop": 1030,
+"target": 1217,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-01",
+"code": "7269",
+"name": "スズキ",
+"setup": "pullback",
+"score": 86.0,
+"entry": 2228,
+"stop": 2053,
+"target": 2580,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-01",
+"code": "8725",
+"name": "MS&AD",
+"setup": "pullback",
+"score": 85.7,
+"entry": 5485,
+"stop": 5165,
+"target": 6120,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-01",
+"code": "9022",
+"name": "JR東海",
+"setup": "pullback",
+"score": 84.0,
+"entry": 4377,
+"stop": 4296,
+"target": 4551,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-01",
+"code": "4578",
+"name": "大塚HD",
+"setup": "pullback",
+"score": 84.0,
+"entry": 12870,
+"stop": 11845,
+"target": 14925,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-01",
+"code": "4661",
+"name": "オリエンタルランド",
+"setup": "pullback",
+"score": 84.0,
+"entry": 3719,
+"stop": 3606,
+"target": 3968,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-01",
+"code": "7203",
+"name": "トヨタ自動車",
+"setup": "pullback",
+"score": 84.0,
+"entry": 3443,
+"stop": 3310,
+"target": 3710,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-01",
+"code": "7751",
+"name": "キヤノン",
+"setup": "pullback",
+"score": 84.0,
+"entry": 5025,
+"stop": 4766,
+"target": 5550,
+"src": "live",
+"mode": "bear"
 }
 ]
 }
