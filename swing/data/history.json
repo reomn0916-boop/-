@@ -2459,6 +2459,78 @@
 "target": 4152,
 "src": "live",
 "mode": "bear"
+},
+{
+"date": "2026-12-04",
+"code": "7832",
+"name": "バンダイナムコHD",
+"setup": "pullback",
+"score": 88.5,
+"entry": 7135,
+"stop": 6760,
+"target": 7880,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-04",
+"code": "4661",
+"name": "オリエンタルランド",
+"setup": "pullback",
+"score": 86.1,
+"entry": 3775,
+"stop": 3708,
+"target": 3968,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-04",
+"code": "4911",
+"name": "資生堂",
+"setup": "pullback",
+"score": 84.6,
+"entry": 4352,
+"stop": 4079,
+"target": 4897,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-04",
+"code": "8725",
+"name": "MS&AD",
+"setup": "pullback",
+"score": 84.5,
+"entry": 5455,
+"stop": 5185,
+"target": 5995,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-04",
+"code": "2503",
+"name": "キリンHD",
+"setup": "pullback",
+"score": 84.4,
+"entry": 3207,
+"stop": 3015,
+"target": 3592,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-04",
+"code": "7751",
+"name": "キヤノン",
+"setup": "pullback",
+"score": 81.7,
+"entry": 5090,
+"stop": 4898,
+"target": 5480,
+"src": "live",
+"mode": "bear"
 }
 ]
 }
