@@ -29,4 +29,6 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           PROJECT=$(node -e "global.window={};require('./firebase-config.js');process.stdout.write(window.FIREBASE_CONFIG.projectId)")
           npx firebase deploy --project "$PROJECT" --only hosting,firestore:rules,storage --non-interactive
+          BUCKET=$(node -e "global.window={};require('./firebase-config.js');process.stdout.write(window.FIREBASE_CONFIG.storageBucket)")
+          node tools/set-cors.cjs "$BUCKET" "$PROJECT" || echo "（写真の読み込み設定に失敗。写真なしで続行）"
           rm -f "$RUNNER_TEMP/sa.json"

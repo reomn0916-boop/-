@@ -63,5 +63,6 @@ service cloud.firestore {
     match /requests/{id} { allow read, write: if isStaff(); }
     match /depts/{id}    { allow read, write: if isStaff(); }
     match /docsort/{id}  { allow read, write: if isStaff(); }
+    match /books/{id}    { allow read, write: if isStaff(); }   // 現場報告ブック
   }
 }
