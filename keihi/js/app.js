@@ -8,8 +8,13 @@ import {
   recentSites, recentPayees, recentPlaces, thumbURL, importFiles as storeImport, enqueue, isReading, readingCount,
   fillFromOcr, reread, learn, findDup, computeAmount, validate, commit, removeExpenses, restoreSnapshot, isLocked,
   templateFrom, addTemplate, removeTemplate, expenseFromTemplate, createReport, undoReport as storeUndoReport,
-  makeBackup, readBackup, mergeBackup, wipeAll, resumePending, DEF_SETTINGS,
+  makeBackup, readBackup, mergeBackup, wipeAll, resumePending, DEF_SETTINGS, currentSite,
 } from './store.js';
+import { memoSuggestions, guestSuggestions, routeMemory, recentRoutes, requiredFields, missingFields, missingText, fillFromMemory, isFood, FIELD_NAME } from './assist.js';
+import { protection, lastBackup, markBackup, snooze, snoozed, isIOS, isStandalone } from './protect.js';
+import { findBanks, bankByCode, yuchoAccount, toKatakana, YUCHO } from './banks.js';
+import { checkAccount } from './zengin.js';
+import { APP_VERSION, CHANGES, provider, rulesInfo, whatsNew, markSeen, watchUpdates, needsAgreement, agree, installErrorLog, diagnostics, mailtoHref } from './about.js';
 import * as sh from './share.js';
 import { policyIssues, deadlineInfo, asPolicy, ruleLines } from './policy.js';
 
@@ -59,6 +64,11 @@ const ICONS = {
   table: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10"/>',
   box: '<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 8.5-8.5M16 7l2.5 2.5M18.5 4.5 21 7"/>',
+  shield: '<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/>',
+  pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>',
+  bank: '<path d="M3 9.5 12 4l9 5.5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3.5 20.5h17"/>',
 };
 const ic = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 function paintIcons(root = document) { $$('i[data-ic]', root).forEach((el) => { el.outerHTML = ic(el.dataset.ic); }); }
@@ -87,10 +97,11 @@ function toast(msg, action = null, ms = 3200) {
 }
 
 let sheetClose = null;
-function openSheet(html, { onClose = null, cls = '' } = {}) {
+function openSheet(html, { onClose = null, cls = '', locked = false } = {}) {
   const sh = $('#sheet');
   sh.className = `sheet ${cls}`;
-  sh.innerHTML = `<div class="sheet-back" data-act="sheetClose"></div><div class="sheet-card" role="dialog" aria-modal="true">${html}</div>`;
+  sh.innerHTML = `<div class="sheet-back" ${locked ? '' : 'data-act="sheetClose"'}></div><div class="sheet-card" role="dialog" aria-modal="true">${html}</div>`;
+  if (locked) sh.dataset.locked = '1'; else delete sh.dataset.locked;
   sh.hidden = false;
   document.body.classList.add('modal');
   paintIcons(sh);
@@ -98,9 +109,10 @@ function openSheet(html, { onClose = null, cls = '' } = {}) {
   requestAnimationFrame(() => sh.classList.add('open'));
   return $('.sheet-card', sh);
 }
-function closeSheet() {
+function closeSheet({ force = false } = {}) {
   const sh = $('#sheet');
-  if (sh.hidden) return;
+  if (sh.hidden || (sh.dataset.locked && !force)) return; // 同意の画面などは、ボタンでしか閉じない
+  delete sh.dataset.locked;
   const cb = sheetClose; sheetClose = null;
   sh.classList.remove('open');
   sh.hidden = true; sh.innerHTML = '';
@@ -171,7 +183,7 @@ function updateOcrViews(id) {
 // store からの知らせ
 on('ocr', (id) => updateOcrViews(id));
 on('ocr-result', (id, f, engine) => {
-  if (ED && ED.cur.id === id) syncEditor(fillFromOcr(ED.cur, f, engine, ED.touched));
+  if (ED && ED.cur.id === id) { const a = fillFromOcr(ED.cur, f, engine, ED.touched); const b = fillFromMemory(ED.cur, S.expenses, { touched: ED.touched }); syncEditor([...a, ...b]); }
 });
 let renderQueued = false;
 on('change', () => { if (renderQueued) return; renderQueued = true; requestAnimationFrame(() => { renderQueued = false; render(); }); });
@@ -182,11 +194,12 @@ on('error', (msg) => toast(msg));
 let ED = null;
 const KIND_LABEL = { receipt: 'レシート', transit: '電車・バス', car: '車（km）' };
 
-function openEditor(e, { isNew = false, fromCamera = false } = {}) {
-  ED = { cur: JSON.parse(JSON.stringify(e)), isNew, fromCamera, touched: new Set(), imageURL: '' };
+// onDone: 閉じたあと（保存したときは保存が終わってから）に呼ぶ。提出前の確認の一覧に戻るときなど
+function openEditor(e, { isNew = false, fromCamera = false, onDone = null } = {}) {
+  ED = { cur: JSON.parse(JSON.stringify(e)), isNew, fromCamera, touched: new Set(), imageURL: '', onDone };
   const card = openSheet('<div class="ed" id="ed"></div>', {
     cls: 'full',
-    onClose: () => { if (ED && ED.imageURL) URL.revokeObjectURL(ED.imageURL); ED = null; render(); },
+    onClose: () => { const done = ED && ED.onDone; if (ED && ED.imageURL) URL.revokeObjectURL(ED.imageURL); ED = null; render(); if (done) done(); },
   });
   void card;
   renderEditor();
@@ -199,22 +212,76 @@ function openEditor(e, { isNew = false, fromCamera = false } = {}) {
   }
 }
 
+// 黄色（確かめてほしい欄）: 読み取りに自信がない欄と、前回のレシートから入れた登録番号
+function chkCls(c, k) {
+  if (ED && ED.touched.has(k)) return '';
+  const sure = (c.ocr && c.ocr.sure) || {}; const fromOcr = (c.ocr && c.ocr.filled) || [];
+  if (fromOcr.includes(k) && sure[k] === false) return ' check';
+  if (k === 'invoiceNo' && (c.fromMemory || []).includes(k)) return ' check';
+  return '';
+}
+const reqMark = (req, k) => (req.has(k) ? '<em class="req">必須</em>' : '');
+const memoList = (c) => memoSuggestions(S.expenses, { payee: c.payee, category: c.category, kind: c.kind, memo: c.memo, id: c.id }, 6);
+function memoChipsHTML(c, list = memoList(c)) {
+  return list.map((m) => `<button class="chip ${m === c.memo ? 'on' : ''}" data-memo="${esc(m)}">${esc(m)}</button>`).join('');
+}
+// 候補が変わったときだけ描き直す（押そうとしているボタンを消さない）
+function refreshMemoChips(c) {
+  const mc = $('#edMemoChips'); if (!mc) return;
+  const list = memoList(c); const sig = list.join('\n');
+  if (mc.dataset.sig === sig) return;
+  mc.dataset.sig = sig; mc.innerHTML = memoChipsHTML(c, list);
+}
+function invHTML(c) {
+  const inv = (c.invoiceNo || '').replace(/^T/, '');
+  const invOk = c.invoiceNo ? checkInvoiceNo(c.invoiceNo) : true;
+  const mem = (c.fromMemory || []).includes('invoiceNo') && !(ED && ED.touched.has('invoiceNo'));
+  return `<details class="more" id="edInv" ${c.invoiceNo || c.tax10 || c.tax8 ? 'open' : ''}>
+        <summary>インボイス（登録番号・税率）</summary>
+        <label class="f${chkCls(c, 'invoiceNo')}"><span class="lb">登録番号</span>
+          <span class="amt-in sm"><em>T</em><input data-f="invoiceNo" inputmode="numeric" maxlength="16" placeholder="13桁の数字" value="${esc(inv)}"></span>
+        </label>
+        ${mem ? `<small class="hint mem">${ic('redo')}前回の「${esc(c.payee)}」のレシートの番号を入れました。このレシートにも同じ番号があるか確かめてください（なければ消してください）</small>` : ''}
+        ${c.invoiceNo && !invOk ? '<small class="hint warn">番号が読みまちがっていないか確認してください</small>' : ''}
+        ${c.invoiceNo && /^T\d{13}$/.test(c.invoiceNo) ? `<a class="hint link" href="https://www.invoice-kohyo.nta.go.jp/regno-search/detail?selRegNo=${c.invoiceNo.slice(1)}" target="_blank" rel="noopener">国税庁の公表サイトで確認する</a>` : ''}
+        <div class="f two">
+          <label><span class="lb">10%対象額</span><span class="amt-in sm"><em>¥</em><input data-f="tax10" inputmode="numeric" value="${c.tax10 ?? ''}"></span></label>
+          <label><span class="lb">8%対象額</span><span class="amt-in sm"><em>¥</em><input data-f="tax8" inputmode="numeric" value="${c.tax8 ?? ''}"></span></label>
+        </div>
+      </details>`;
+}
+function peopleHTML(c, req) {
+  if (!isFood(c.category)) return '';
+  const amt = computeAmount(c);
+  const perHead = c.people && amt ? Math.round(amt / c.people) : null;
+  const guests = guestSuggestions(S.expenses, 5, { except: c.guests });
+  return `
+        <div class="f"><span class="lb">人数（自分を含む）${reqMark(req, 'people')}</span>
+          <div class="chips">${[2, 3, 4, 5, 6].map((n) => `<button class="chip ${c.people === n ? 'on' : ''}" data-people="${n}">${n}人</button>`).join('')}<input class="people-in" data-f="people" inputmode="numeric" value="${c.people != null && (c.people < 2 || c.people > 6) ? c.people : ''}" placeholder="ほか" aria-label="人数"></div>
+        </div>
+        <label class="f"><span class="lb">相手先${reqMark(req, 'guests')}</span><input data-f="guests" value="${esc(c.guests)}" placeholder="例: ○○工務店 山田様" autocomplete="off"></label>
+        ${guests.length ? `<div class="chips sm">${guests.map((g) => `<button class="chip" data-guest="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : ''}
+        ${perHead ? `<small class="hint">1人あたり ${yen(perHead)}${c.category === '接待交際費' && perHead <= 10000 ? '（1人 1万円以下の飲食は、相手先・人数を書けば交際費から外せます）' : ''}</small>` : ''}`;
+}
+// 確認待ちの次の 1 件（読み取りが終わったものから・新しい順）
+function draftQueue(exceptId) {
+  return S.expenses.filter((e) => e.status === 'draft' && e.id !== exceptId)
+    .sort((a, b) => (isReading(a.id) - isReading(b.id)) || ((b.created || 0) - (a.created || 0)));
+}
+
 function renderEditor() {
   const c = ED.cur;
   const host = $('#ed');
   if (!host) return;
   const o = S.ocr.get(c.id);
-  const sure = (c.ocr && c.ocr.sure) || {};
-  const fromOcr = (c.ocr && c.ocr.filled) || [];
-  const chk = (k) => (fromOcr.includes(k) && !ED.touched.has(k) && sure[k] === false ? ' check' : '');
+  const chk = (k) => chkCls(c, k);
   const dup = findDup({ ...c, amount: computeAmount(c) });
-  const showPeople = c.category === '会議費' || c.category === '接待交際費';
-  const perHead = c.people && computeAmount(c) ? Math.round(computeAmount(c) / c.people) : null;
-  const inv = (c.invoiceNo || '').replace(/^T/, '');
-  const invOk = c.invoiceNo ? checkInvoiceNo(c.invoiceNo) : true;
   const route = c.route || { from: '', to: '', round: false };
   const siteChips = recentSites().slice(0, 6);
   const rate = c.rate != null ? c.rate : S.settings.carRate;
+  const req = requiredFields(S.settings.policy, c);
+  ED.routes = c.kind !== 'receipt' ? recentRoutes(S.expenses, c.kind, 4) : [];
+  const others = c.status === 'draft' ? draftQueue(c.id).length : 0;
 
   host.innerHTML = `
     <div class="ed-head">
@@ -242,6 +309,7 @@ function renderEditor() {
         </label>` : `
         <div class="f route">
           <span class="lb">区間</span>
+          ${ED.routes.length ? `<div class="chips sm route-chips">${ED.routes.map((r, i) => `<button class="chip" data-route="${i}">${esc(r.from)} → ${esc(r.to)}${r.round ? '（往復）' : ''}${c.kind === 'transit' && r.fare ? ` ${yen(r.fare)}` : c.kind === 'car' && r.km ? ` ${r.km}km` : ''}</button>`).join('')}</div>` : ''}
           <div class="route-in">
             <input data-f="route.from" placeholder="出発（例: 自宅）" list="dlPlace" value="${esc(route.from)}">
             <span class="arrow">→</span>
@@ -267,33 +335,20 @@ function renderEditor() {
       <div class="f${chk('category')}"><span class="lb">勘定科目</span>
         <div class="chips" id="edCat">${cats().map((k) => `<button class="chip ${c.category === k ? 'on' : ''}" data-cat="${esc(k)}">${esc(k)}</button>`).join('')}</div>
       </div>
-      <div class="f"><span class="lb">現場・案件</span>
-        <input data-f="site" list="dlSite" placeholder="例: ○○邸新築工事（なしでも可）" value="${esc(c.site)}" autocomplete="off">
+      <div class="f"><span class="lb">現場・案件${reqMark(req, 'site')}</span>
+        <input data-f="site" list="dlSite" placeholder="例: ○○邸新築工事${req.has('site') ? '' : '（なしでも可）'}" value="${esc(c.site)}" autocomplete="off">
         ${siteChips.length ? `<div class="chips sm">${siteChips.map((s) => `<button class="chip ${c.site === s ? 'on' : ''}" data-site="${esc(s)}">${esc(s)}</button>`).join('')}${c.site ? '<button class="chip ghost" data-site="">なし</button>' : ''}</div>` : ''}
       </div>
       <div class="f${chk('method')}"><span class="lb">支払方法</span>
         <div class="seg wrap" id="edMethod">${METHODS.map((m) => `<button class="${c.method === m ? 'on' : ''}" data-method="${m}">${m}</button>`).join('')}</div>
         ${isCompanyPaid(c) ? '<small class="hint">会社払いは精算額に入りません（記録と領収書の保管用）</small>' : ''}
       </div>
-      <label class="f"><span class="lb">内容・目的</span><input data-f="memo" placeholder="例: 養生テープ・軍手 / 打合せ" value="${esc(c.memo)}" autocomplete="off"></label>
-      ${showPeople ? `
-        <div class="f two">
-          <label><span class="lb">人数（自分を含む）</span><input data-f="people" inputmode="numeric" value="${c.people ?? ''}" placeholder="例: 3"></label>
-          <label><span class="lb">相手先</span><input data-f="guests" value="${esc(c.guests)}" placeholder="例: ○○工務店 山田様"></label>
-        </div>
-        ${perHead ? `<small class="hint">1人あたり ${yen(perHead)}${c.category === '接待交際費' && perHead <= 10000 ? '（1人 1万円以下の飲食は、相手先・人数を書けば交際費から外せます）' : ''}</small>` : ''}` : ''}
-      <details class="more" ${c.invoiceNo || c.tax10 || c.tax8 ? 'open' : ''}>
-        <summary>インボイス（登録番号・税率）</summary>
-        <label class="f${chk('invoiceNo')}"><span class="lb">登録番号</span>
-          <span class="amt-in sm"><em>T</em><input data-f="invoiceNo" inputmode="numeric" maxlength="16" placeholder="13桁の数字" value="${esc(inv)}"></span>
-        </label>
-        ${c.invoiceNo && !invOk ? `<small class="hint warn">番号が読みまちがっていないか確認してください</small>` : ''}
-        ${c.invoiceNo && /^T\d{13}$/.test(c.invoiceNo) ? `<a class="hint link" href="https://www.invoice-kohyo.nta.go.jp/regno-search/detail?selRegNo=${c.invoiceNo.slice(1)}" target="_blank" rel="noopener">国税庁の公表サイトで確認する</a>` : ''}
-        <div class="f two">
-          <label><span class="lb">10%対象額</span><span class="amt-in sm"><em>¥</em><input data-f="tax10" inputmode="numeric" value="${c.tax10 ?? ''}"></span></label>
-          <label><span class="lb">8%対象額</span><span class="amt-in sm"><em>¥</em><input data-f="tax8" inputmode="numeric" value="${c.tax8 ?? ''}"></span></label>
-        </div>
-      </details>
+      <div class="f"><label for="edMemo" class="lb">内容・目的${reqMark(req, 'memo')}</label>
+        <input id="edMemo" data-f="memo" placeholder="例: 養生テープ・軍手 / 打合せ" value="${esc(c.memo)}" autocomplete="off">
+        <div class="chips sm" id="edMemoChips" data-sig="${esc(memoList(c).join('\n'))}">${memoChipsHTML(c)}</div>
+      </div>
+      ${peopleHTML(c, req)}
+      ${invHTML(c)}
       <div class="ed-more">
         <button class="btn ghost" data-act="edTemplate">${ic('star')}よく使うに登録</button>
         ${ED.isNew ? '' : `<button class="btn ghost" data-act="edCopy">${ic('copy')}複製</button>`}
@@ -301,7 +356,9 @@ function renderEditor() {
       </div>
     </div>
     <div class="ed-foot">
-      ${c.kind === 'receipt' && (ED.fromCamera || c.status === 'draft') ? `<button class="btn" data-act="edSaveNext">${ic('camera')}保存して次へ</button>` : ''}
+      ${c.kind === 'receipt' && (ED.fromCamera || ED.isNew) ? `<button class="btn" data-act="edSaveNext">${ic('camera')}保存して次へ</button>`
+        : others ? `<button class="btn" data-act="edSaveDraft">${ic('chevR')}保存して次の確認<small>あと ${others}件</small></button>`
+          : c.kind === 'receipt' && c.status === 'draft' ? `<button class="btn" data-act="edSaveNext">${ic('camera')}保存して次へ</button>` : ''}
       <button class="btn primary" data-act="edSave">${ic('check')}保存</button>
     </div>`;
   updateOcrViews(c.id);
@@ -354,7 +411,23 @@ function edInput(el) {
       $$('#edCat [data-cat]').forEach((b) => b.classList.toggle('on', b.dataset.cat === g));
     }
   }
+  // 前回の同じ支払先から（登録番号など）。内容の候補も支払先に合わせる
+  if (k === 'payee') {
+    const inv0 = c.invoiceNo;
+    const got = fillFromMemory(c, S.expenses, { touched: ED.touched, refresh: true });
+    if (got.includes('category')) $$('#edCat [data-cat]').forEach((b) => b.classList.toggle('on', b.dataset.cat === c.category));
+    if (c.invoiceNo !== inv0) { const box = $('#edInv'); if (box) box.outerHTML = invHTML(c); }
+    refreshMemoChips(c);
+  }
+  // 前に入れた区間なら、運賃・距離を入れる
+  if (k.startsWith('route.') && c.kind !== 'receipt' && c.route && c.route.from && c.route.to) {
+    const m = routeMemory(S.expenses, c.kind, c.route.from, c.route.to, { exclude: c.id });
+    const put = (f, v) => { c[f] = v; const x = $(`#ed [data-f="${f}"]`); if (x) { x.value = v; x.classList.add('flash'); setTimeout(() => x.classList.remove('flash'), 1400); } };
+    if (m && c.kind === 'transit' && m.fare != null && c.fare == null && !ED.touched.has('fare')) put('fare', m.fare);
+    if (m && c.kind === 'car' && m.km != null && c.km == null && !ED.touched.has('km')) put('km', m.km);
+  }
   if (c.kind !== 'receipt') { const calc = $('#edCalc'); if (calc) { const a = computeAmount(c); calc.textContent = a != null ? yen(a) : '—'; } }
+  if (['memo', 'site', 'guests', 'people', 'payee'].includes(k)) { const pb = $('#edPol'); if (pb) pb.innerHTML = polHTML(c); }
   if (k === 'amount' || k === 'date' || k === 'fare' || k === 'km' || k.startsWith('route')) {
     const dup = findDup({ ...c, amount: computeAmount(c) });
     const box = $('#edDup');
@@ -368,7 +441,7 @@ function polHTML(c) {
   const iss = policyIssues({ ...c, amount: computeAmount(c) }, S.settings.policy, todayISO());
   return iss.length ? `<ul class="pol-issues">${iss.map((x) => `<li class="${x.level}">${ic('warn')}<span>${esc(x.msg)}</span></li>`).join('')}</ul>` : '';
 }
-function edSave({ next = false } = {}) {
+function edSave({ next = false, nextDraft = false } = {}) {
   const c = ED.cur;
   const bad = validate(c);
   if (bad) {
@@ -377,13 +450,20 @@ function edSave({ next = false } = {}) {
     return;
   }
   const wasNew = ED.isNew;
+  const after = ED.onDone; ED.onDone = null; // 保存が終わってから呼ぶ
+  const nd = nextDraft ? draftQueue(c.id)[0] : null;
   // カメラはタップの流れの中で開かないと iPhone では開かない
   if (next) $('#camIn').click();
   closeSheet();
   commit(c).then(() => {
-    toast(wasNew ? `保存しました ${yen(c.amount)}` : '保存しました');
+    const left = nd ? draftQueue(nd.id).length + 1 : 0;
+    toast(wasNew ? `保存しました ${yen(c.amount)}` : nd ? `保存しました。次の確認（あと ${left}件）` : '保存しました');
+    if (after) after();
   }).catch((err) => toast(`保存できませんでした: ${err.message || err}`));
+  if (nd) openEditor(byId(nd.id) || nd);
 }
+// 描き直しても、編集画面の位置を動かさない
+function rerender() { const b = $('.ed-body'); const y = b ? b.scrollTop : 0; renderEditor(); const b2 = $('.ed-body'); if (b2) b2.scrollTop = y; }
 
 // ---- よく使う（ワンタップで追加） -------------------------------------------------------
 
@@ -402,9 +482,10 @@ function rowHTML(e) {
   const title = e.payee || (e.kind === 'receipt' ? (o ? '読み取り中…' : '支払先なし') : '');
   const sub = [e.category, e.site, e.route && (e.route.from || e.route.to) ? `${e.route.from || ''}→${e.route.to || ''}${e.route.round ? '（往復）' : ''}` : '', e.memo].filter(Boolean).join(' ・ ');
   const badge = e.status === 'draft' ? '<span class="badge draft">確認待ち</span>' : e.status === 'done' ? '<span class="badge done">精算済</span>' : '';
+  const miss = e.status !== 'done' && S.settings.policy && !(o && (o.state === 'run' || o.state === 'wait')) ? missingFields(S.settings.policy, e) : [];
   return `<button class="row-item ${e.status}" data-open="${e.id}">
     <span class="thumb">${icon}</span>
-    <span class="mid"><span class="t">${esc(title)}</span><span class="s">${esc(sub) || '&nbsp;'}</span><span class="ocr" data-ocr="${e.id}" hidden></span></span>
+    <span class="mid"><span class="t">${esc(title)}</span><span class="s">${esc(sub) || '&nbsp;'}</span>${miss.length ? `<span class="miss">${ic('pen')}あと: ${esc(missingText(miss))}</span>` : ''}<span class="ocr" data-ocr="${e.id}" hidden></span></span>
     <span class="end"><span class="a ${isCompanyPaid(e) ? 'co' : ''}">${e.amount != null ? yen(e.amount) : '—'}</span>${badge}</span>
   </button>`;
 }
@@ -413,6 +494,47 @@ function groupByDate(list) {
   const g = new Map();
   for (const e of list) { const k = e.date || ''; if (!g.has(k)) g.set(k, []); g.get(k).push(e); }
   return [...g.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+}
+
+// データを守る: Google ドライブにもつながず、バックアップもしばらくしていないときに知らせる
+function protectState() {
+  const oldest = S.expenses.reduce((m, e) => Math.min(m, e.created || Date.now()), Date.now());
+  return protection({ count: S.expenses.length, oldest, drive: sh.gd.drive.used, last: lastBackup(), ios: isIOS(), standalone: isStandalone() });
+}
+function protectBanner() {
+  const p = protectState();
+  if (p.level === 'ok' || snoozed()) return '';
+  const n = S.expenses.length;
+  const t = p.reason === 'ios-tab'
+    ? { b: 'ホーム画面に追加して使ってください', s: `Safari のまま使うと、しばらく開かないときにデータ（経費 ${n}件）が消されることがあります。共有ボタン →「ホーム画面に追加」で消えなくなります。` }
+    : p.reason === 'never'
+      ? { b: `まだバックアップしていません（経費 ${n}件）`, s: 'データはこのスマホの中だけです。なくしたり壊れたりすると戻せません。Google ドライブにつなぐと、自動で守られます。' }
+      : { b: `最後のバックアップから ${p.days}日たちました`, s: 'Google ドライブにつなぐと、毎回自動で保存されます。' };
+  return `<div class="note banner warn protect">${ic('shield')}<span><b>${t.b}</b><small>${t.s}</small>
+    <span class="row-btns">${p.reason === 'ios-tab' ? '<a class="chip on" href="guide/#install-iphone">追加のしかた</a>' : '<button class="chip on" data-act="goDrive">ドライブにつなぐ</button>'}<button class="chip" data-act="backup">${ic('download')}バックアップを保存</button><button class="chip ghost" data-act="protectLater">あとで</button></span></span></div>`;
+}
+
+// いまの現場（撮ったレシート・新しく入れる経費に付く）
+function siteBar() {
+  const cur = currentSite();
+  const req = S.settings.policy && asPolicy(S.settings.policy).requireSite;
+  if (!cur && !recentSites().length && !req) return '';
+  return `<button class="site-bar ${!cur && req ? 'warn' : ''}" data-act="pickSite">${ic('pin')}<span><small>いまの現場（撮ったレシートに付きます）</small><b>${esc(cur || '選んでいません')}</b></span><em>変える</em></button>`;
+}
+function openSitePicker() {
+  const cur = currentSite();
+  openSheet(`
+    <div class="ed-head"><button class="icon-btn" data-act="sheetClose" aria-label="閉じる">${ic('x')}</button><b>いまの現場</b><span></span></div>
+    <div class="pick-site">
+      <p class="muted">選んだ現場が、これから撮るレシート・入れる経費に付きます。現場が変わったら、ここで変えてください。</p>
+      <div class="chips">${recentSites().slice(0, 12).map((x) => `<button class="chip ${x === cur ? 'on' : ''}" data-setsite="${esc(x)}">${esc(x)}</button>`).join('')}<button class="chip ghost ${cur ? '' : 'on'}" data-setsite="">なし</button></div>
+      <div class="row"><input id="newSite" list="dlSite" placeholder="新しい現場（例: ○○邸新築工事）" autocomplete="off"><button class="btn sm primary" data-act="setSiteNew">決める</button></div>
+    </div>`);
+}
+function setSite(v) {
+  S.settings.curSite = String(v || '').trim(); saveSettings();
+  closeSheet(); render();
+  toast(S.settings.curSite ? `現場を「${S.settings.curSite}」にしました。これから入れる経費に付きます` : '現場を付けないようにしました');
 }
 
 function viewHome() {
@@ -436,6 +558,9 @@ function viewHome() {
       </div>
     </section>
     ${!S.settings.name ? `<button class="note link-note" data-tab="settings">${ic('pen')}精算書にのせる名前を設定する</button>` : ''}
+    ${newsBanner()}
+    ${protectBanner()}
+    ${siteBar()}
     <button class="big-cam" data-act="camera">
       ${ic('camera')}<span><b>レシートを撮る</b><small>金額・日付・お店を自動で読み取り</small></span>
     </button>
@@ -535,6 +660,9 @@ function viewReport() {
   const drafts = S.expenses.filter((e) => e.status === 'draft' && e.date >= from && e.date <= to).length;
   const modes = [['unsettled', '未精算すべて'], ['this', '今月'], ['last', '先月'], ['custom', '期間を指定']];
   const reps = [...S.reports].sort((a, b) => b.created - a.created);
+  const company = !!S.settings.policy; // 会社のルールを取り込んでいる = 総務に出す使い方
+  const bad = company ? items.filter((e) => policyIssues(e, S.settings.policy, todayISO()).some((x) => x.level === 'error')) : [];
+  const missN = {}; for (const e of bad) for (const k of missingFields(S.settings.policy, e)) missN[k] = (missN[k] || 0) + 1;
   return `
     <section class="block">
       <h2>${ic('doc')}精算書を作る</h2>
@@ -551,8 +679,10 @@ function viewReport() {
       ${sum.byCat.length ? `<div class="bars">${sum.byCat.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><i style="--w:${Math.max(2, Math.round((v / Math.max(1, sum.total)) * 100))}%"></i><b>${yen(v)}</b></div>`).join('')}</div>` : ''}
       ${drafts ? `<button class="note warn" data-act="goList" data-status="draft">${ic('warn')}<span>この期間に確認待ちが ${drafts}件あります（精算書に入りません）</span>${ic('chevR')}</button>` : ''}
       ${!S.settings.name ? `<button class="note" data-tab="settings">${ic('pen')}名前が未設定です（設定で入れると精算書にのります）</button>` : ''}
+      ${bad.length ? `<button class="note warn" data-act="fixList">${ic('warn')}<span>会社のルールに合わない経費が ${bad.length}件あります${Object.keys(missN).length ? `（${Object.entries(missN).map(([k, n]) => `${FIELD_NAME[k]} ${n}件`).join('・')}）` : ''}。タップしてその場で直せます</span>${ic('chevR')}</button>` : ''}
       <div class="stack">
-        <button class="btn primary big" data-act="makePdf" ${sum.count ? '' : 'disabled'}>${ic('doc')}精算書 PDF を作る<small>明細・集計・領収書の台紙つき</small></button>
+        ${company ? `<button class="btn primary big" data-act="submitNow" ${sum.count ? '' : 'disabled'}>${ic('share')}総務に出す<small>ルールの確認から提出ファイルまで（PDF は作らなくて大丈夫）</small></button>` : ''}
+        <button class="btn ${company ? '' : 'primary big'}" data-act="makePdf" ${sum.count ? '' : 'disabled'}>${ic('doc')}精算書 PDF を作る${company ? '' : '<small>明細・集計・領収書の台紙つき</small>'}</button>
         <button class="btn" data-act="csvReport" ${sum.count ? '' : 'disabled'}>${ic('table')}CSV（Excel）で書き出す</button>
       </div>
     </section>
@@ -617,11 +747,82 @@ async function checkBeforeSubmit(items) {
   if (!errs.length) return true;
   return confirmBox(`会社のルールに合わない経費が ${errs.length}件あります（${errs.slice(0, 2).join(' ／ ')}）。このまま出しますか？`, 'このまま出す');
 }
+// 提出ファイルを作って「送る」画面を出す（送るボタンは、その場のタップで開くので iPhone でも送れる）
 async function submitRep(rep) {
-  const blob = await sh.makeSubmission(rep);
-  await shareFile(new Blob([blob], { type: 'application/json' }), `精算の提出_${(S.settings.name || '申請者').replace(/[\\/:*?"<>|\s]+/g, '_')}_${rep.from}_${rep.to}.json`);
-  toast(blob.size > sh.SUBMISSION_WARN ? `提出ファイルが ${(blob.size / 1024 / 1024).toFixed(1)}MB と大きく、メールで送れないことがあります。LINE・チャット・ドライブで送るか、期間を分けてください` : `提出ファイル（${(blob.size / 1024 / 1024).toFixed(1)}MB）を送りました。総務が取り込むと、結果ファイルが返ってきます`);
+  openSheet(`<div class="busy"><span class="spin big"></span><p>提出ファイルを作っています…</p><small>領収書の画像を小さくしています</small></div>`);
+  let blob;
+  try { blob = await sh.makeSubmission(rep); } catch (err) { closeSheet(); toast(`提出ファイルを作れませんでした: ${err.message || err}`); return; }
+  const name = `精算の提出_${(S.settings.name || '申請者').replace(/[\\/:*?"<>|\s]+/g, '_')}_${rep.from}_${rep.to}.json`;
+  S.lastSub = { blob: new Blob([blob], { type: 'application/json' }), name };
+  const mb = (blob.size / 1024 / 1024).toFixed(1);
+  closeSheet();
+  openSheet(`
+    <div class="ed-head"><button class="icon-btn" data-act="sheetClose" aria-label="閉じる">${ic('x')}</button><b>総務に送る</b><span></span></div>
+    <div class="pdf-res sub-res">
+      <p class="done-msg">${ic('check')}<span><b>提出ファイルができました</b><small>${md(rep.from)}〜${md(rep.to)} ・ ${rep.ids.length}件 ・ ${yen(rep.reimb - (rep.advance || 0))} ・ ${mb}MB</small></span></p>
+      ${blob.size > sh.SUBMISSION_WARN ? `<div class="note warn">${ic('warn')}<span>${mb}MB と大きく、メールでは送れないことがあります。LINE・チャット・ドライブで送るか、期間を分けてください</span></div>` : ''}
+      <div class="stack">
+        <button class="btn primary big" data-act="shareSub">${ic('share')}送る<small>LINE・メール・ドライブなど、総務に届く方法で</small></button>
+        <button class="btn" data-act="saveSub">${ic('download')}ファイルに保存する</button>
+      </div>
+      <ol class="next-steps">
+        <li>総務の人に、このファイルを送ります</li>
+        <li>総務が承認すると「精算の結果」のファイルが返ってきます</li>
+        <li>結果のファイルを［設定 → ファイルを取り込む］で選ぶと、承認・差し戻しがここに出ます</li>
+      </ol>
+    </div>`, { cls: 'full' });
   render();
+}
+
+// ---- 総務に出す（PDF を作らずに、ルールの確認 → 提出ファイル） ------------------------------
+async function submitNow() {
+  const items = repItems();
+  if (!items.length) { toast('出す経費がありません'); return; }
+  // ルールに合わない（赤）ものがあるときだけ、直す一覧を出す。注意（黄）だけなら確認の文に件数を出して進む
+  const iss = items.map((e) => policyIssues(e, S.settings.policy, todayISO()));
+  if (iss.some((l) => l.some((x) => x.level === 'error'))) { openFixList({ submit: true }); return; }
+  await doSubmit(items, { warnN: iss.filter((l) => l.length).length });
+}
+// 会社のルールに合わない経費の一覧。現場・目的は候補のボタンでその場で直せる
+function openFixList({ submit = false } = {}) {
+  S.fixSubmit = submit;
+  const rows = repItems().map((e) => ({ e, iss: policyIssues(e, S.settings.policy, todayISO()), miss: missingFields(S.settings.policy, e) })).filter((r) => r.iss.length);
+  const errN = rows.filter((r) => r.iss.some((x) => x.level === 'error')).length;
+  const sites = recentSites().slice(0, 5);
+  openSheet(`
+    <div class="ed-head"><button class="icon-btn" data-act="sheetClose" aria-label="閉じる">${ic('x')}</button><b>${submit ? '出す前に確かめる' : '会社のルールに合わない経費'}</b><span></span></div>
+    <div class="fix-list">
+      ${rows.length ? `<p class="muted">${rows.length}件にお知らせがあります。候補のボタンを押すと、その場で直ります。${errN ? '' : '注意だけなので、このまま出せます。'}</p>` : `<p class="ok-msg">${ic('check')}すべて会社のルールどおりです</p>`}
+      ${rows.map(({ e, iss, miss }) => `
+        <section class="fix-item" data-fixid="${e.id}">
+          <div class="fix-head"><b>${md(e.date)} ${esc(e.payee || '（支払先なし）')}</b><span>${yen(e.amount)}</span></div>
+          <ul class="pol-issues">${iss.map((x) => `<li class="${x.level}">${ic('warn')}<span>${esc(x.msg)}</span></li>`).join('')}</ul>
+          ${miss.includes('site') && sites.length ? `<div class="chips sm"><small>現場</small>${sites.map((x) => `<button class="chip" data-fix="site" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}
+          ${miss.includes('memo') ? `<div class="chips sm"><small>目的</small>${memoSuggestions(S.expenses, e, 4).map((m) => `<button class="chip" data-fix="memo" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div>` : ''}
+          <button class="chip ghost" data-fixopen="${e.id}">${ic('pen')}開いて直す</button>
+        </section>`).join('')}
+      <div class="stack">
+        ${submit ? `<button class="btn ${errN ? '' : 'primary'} big" data-act="submitGo">${ic('share')}${errN ? `このまま出す<small>${errN}件はルールに合わないまま出します</small>` : '総務に出す'}</button>` : ''}
+        <button class="btn ghost" data-act="sheetClose">閉じる</button>
+      </div>
+    </div>`, { cls: 'full' });
+}
+async function quickFix(id, field, v) {
+  const e = byId(id); if (!e) return;
+  try { await saveExpense({ ...e, [field]: v }); } catch (err) { toast(err.message || String(err)); return; }
+  openFixList({ submit: S.fixSubmit });
+  toast(`${FIELD_NAME[field] || field}を「${v}」にしました`);
+}
+async function doSubmit(items, { warnN = 0 } = {}) {
+  if (!items.length) { toast('出す経費がありません'); return; }
+  const { from, to } = repRange();
+  const sum = summarize(items);
+  const adv = num(S.rep.advance) || 0;
+  const dr = S.expenses.filter((e) => e.status === 'draft' && e.date >= from && e.date <= to).length;
+  if (!(await confirmBox(`${md(from)}〜${md(to)} の ${items.length}件（${yen(sum.reimb - adv)}）を総務に出します。出した経費は「精算済み」になります。${dr ? `確認待ちの ${dr}件は入りません。` : ''}${warnN ? `注意が ${warnN}件あります（領収書の画像がない など。総務にもそのまま伝わります）。` : ''}`, '出す'))) return;
+  const rep = await createReport(items, { from, to, advance: adv, sum });
+  S.rep.advance = '';
+  await submitRep(rep);
 }
 async function undoReport(id, silent = false) {
   if (!silent && !(await confirmBox('この精算を取り消して、経費を「未精算」に戻しますか？', '未精算に戻す'))) return;
@@ -648,6 +849,99 @@ async function shareFile(blob, name) {
 
 // ---- 画面: 設定 --------------------------------------------------------------------
 
+// ---- 精算の振込先（銀行は名前で選ぶ・ゆうちょは記号と番号から自動で直す） ----
+let BANK_MODE = null; // 'bank' | 'yucho'。決めていなければ口座から
+let BANK_OPEN = false; // 振込先の欄を開いたまま描き直す
+const TYPE_NAME = { 1: '普通', 2: '当座', 4: '貯蓄' };
+const bankMode = (b) => BANK_MODE || (b && b.bankCode === YUCHO && b.kigo ? 'yucho' : 'bank');
+const myBankShort = (b) => [(bankByCode(b.bankCode) || {}).name || b.bankName, b.bankCode === YUCHO && b.kigo ? `記号 ${b.kigo}` : b.branchName, b.number].filter(Boolean).join(' ');
+const bankHits = (q) => {
+  const hits = findBanks(q);
+  if (hits.length) return hits.map((b) => `<button type="button" class="chip" data-bank="${b.code}">${esc(b.name)} <small>${b.code}</small></button>`).join('');
+  return String(q || '').trim() ? '<span class="muted">一覧にありません。銀行コード（4けた）を通帳や銀行のサイトで確かめて、下に入れてください</span>' : '';
+};
+function bankStatus(b) {
+  if (!b || !['bankCode', 'branchCode', 'number', 'holder', 'kigo', 'bango'].some((k) => b[k])) return '<span class="muted">入れておくと、総務に出すときに一緒に届きます（総務が振り込みに使います）。</span>';
+  const errs = checkAccount(b);
+  return errs.length ? `<span class="warn-text">${ic('warn')}あと: ${esc(errs.join('・'))}</span>` : `<span class="ok-text">${ic('check')}振り込みに必要なところは入っています</span>`;
+}
+function yuchoOut(b, { soft = false } = {}) {
+  if (!b.kigo && !b.bango) return '<span class="muted">記号と番号を入れると、ここに振込用の店名・口座番号が出ます</span>';
+  const r = yuchoAccount(b.kigo, b.bango);
+  if (r.error) return `<span class="${soft ? 'muted' : 'warn-text'}">${esc(r.error)}</span>`;
+  return `振込用: <b>${esc(r.branchKanji)}（${esc(r.branchName)}）</b>・店番 ${r.branchCode}・${TYPE_NAME[r.type]}・口座番号 <b>${r.number}</b>`;
+}
+function myBankHTML(b0) {
+  const b = b0 || {};
+  const mode = bankMode(b);
+  const v = (k) => esc(b[k] || '');
+  const known = bankByCode(b.bankCode);
+  return `
+    <div class="seg bank-mode" role="group" aria-label="口座の種類">
+      <button type="button" class="${mode === 'bank' ? 'on' : ''}" data-act="bankMode" data-v="bank">銀行・信用金庫など</button>
+      <button type="button" class="${mode === 'yucho' ? 'on' : ''}" data-act="bankMode" data-v="yucho">ゆうちょ銀行</button>
+    </div>
+    ${mode === 'yucho' ? `
+      <p class="muted">通帳の表紙やキャッシュカードにある<b>記号（5けた）</b>と<b>番号（8けたまで）</b>を入れてください。ほかの銀行から振り込むための店名・口座番号に自動で直します。</p>
+      <div class="row2"><label class="f"><span class="lb">記号（5けた）</span><input data-yc="kigo" inputmode="numeric" maxlength="5" autocomplete="off" value="${v('kigo')}" placeholder="例: 10180"></label>
+        <label class="f"><span class="lb">番号（8けたまで）</span><input data-yc="bango" inputmode="numeric" maxlength="8" autocomplete="off" value="${v('bango')}" placeholder="例: 12345671"></label></div>
+      <p class="yc-out" id="ycOut">${yuchoOut(b, { soft: true })}</p>
+      <p class="muted">念のため、通帳やゆうちょ銀行のサイト（「振込用の店名・預金種目・口座番号」）でも確かめてください。</p>` : `
+      <label class="f"><span class="lb">銀行を名前で探す</span><input id="bankQ" autocomplete="off" placeholder="例: みずほ、三井住友、楽天、0005"></label>
+      <div class="chips sm bank-hits" id="bankHits"></div>
+      <div class="row2"><label class="f"><span class="lb">銀行コード（4けた）</span><input data-mb="bankCode" inputmode="numeric" maxlength="4" autocomplete="off" value="${v('bankCode')}" placeholder="0005"></label>
+        <label class="f"><span class="lb">銀行名（カナ）</span><input data-mb="bankName" value="${v('bankName')}" placeholder="ミツビシユーエフジエイ"></label></div>
+      <p class="muted bank-known" id="bankKnown">${known ? `${ic('check')}${esc(known.name)}` : ''}</p>
+      <div class="row2"><label class="f"><span class="lb">支店コード（3けた）</span><input data-mb="branchCode" inputmode="numeric" maxlength="3" autocomplete="off" value="${v('branchCode')}" placeholder="001"></label>
+        <label class="f"><span class="lb">支店名（カナ）</span><input data-mb="branchName" value="${v('branchName')}" placeholder="ホンテン"></label></div>
+      <div class="row2"><label class="f"><span class="lb">種類</span><select data-mb="type">${[['1', '普通'], ['2', '当座'], ['4', '貯蓄']].map(([k, l]) => `<option value="${k}" ${(b.type || '1') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="f"><span class="lb">口座番号（7けたまで）</span><input data-mb="number" inputmode="numeric" maxlength="7" autocomplete="off" value="${v('number')}"></label></div>
+      <p class="muted">支店コード・口座番号は、通帳の表紙やキャッシュカードに書いてあります。</p>`}
+    <label class="f"><span class="lb">口座名義（カナ）</span><input data-mb="holder" value="${v('holder')}" placeholder="ヤマダ タロウ"></label>
+    <p class="bank-st" id="bankSt">${bankStatus(b)}</p>`;
+}
+// 入力のたびに保存して、知らせを書き換える（画面全体は描き直さない＝打っている途中で消えない）
+const DIGIT_KEYS = ['bankCode', 'branchCode', 'number'];
+const KANA_KEYS = ['bankName', 'branchName', 'holder'];
+function myBankInput(el, { final = false } = {}) {
+  const b = { type: '1', ...(S.settings.myBank || {}) };
+  if (el.dataset.mb) {
+    const k = el.dataset.mb;
+    let val = el.value;
+    if (DIGIT_KEYS.includes(k)) val = val.normalize('NFKC').replace(/\D/g, '');
+    if (final && KANA_KEYS.includes(k)) val = toKatakana(val);
+    if (final && el.value !== val) el.value = val;
+    b[k] = val.trim();
+    if (k === 'bankCode') {
+      const known = bankByCode(b.bankCode);
+      const kn = $('#bankKnown'); if (kn) kn.innerHTML = known ? `${ic('check')}${esc(known.name)}` : '';
+      const nameIn = $('[data-mb="bankName"]');
+      if (known && nameIn && !nameIn.value.trim()) { nameIn.value = known.kana; b.bankName = known.kana; }
+    }
+  } else if (el.dataset.yc) {
+    b[el.dataset.yc] = el.value.normalize('NFKC').replace(/\D/g, '');
+    if (final && el.value !== b[el.dataset.yc]) el.value = b[el.dataset.yc];
+    const r = yuchoAccount(b.kigo, b.bango);
+    if (!r.error) Object.assign(b, { bankCode: r.bankCode, bankName: r.bankName, branchCode: r.branchCode, branchName: r.branchName, type: r.type, number: r.number });
+    else if (b.bankCode === YUCHO) b.number = ''; // 古い口座番号のまま届かないように
+    const o = $('#ycOut'); if (o) o.innerHTML = yuchoOut(b, { soft: !final });
+  }
+  S.settings.myBank = b; saveSettings();
+  const st = $('#bankSt'); if (st) st.innerHTML = bankStatus(b);
+}
+function pickBank(code) {
+  const k = bankByCode(code); if (!k) return;
+  if (code === YUCHO) { BANK_MODE = 'yucho'; render(); toast('ゆうちょ銀行は、通帳の記号と番号を入れてください'); setTimeout(() => $('[data-yc="kigo"]')?.focus(), 0); return; }
+  const b = { type: '1', ...(S.settings.myBank || {}) };
+  const changed = !!b.bankCode && b.bankCode !== k.code; // 別の銀行に変えたら、前の銀行の支店・口座番号は消す
+  Object.assign(b, { bankCode: k.code, bankName: k.kana });
+  if (changed) { b.branchCode = ''; b.branchName = ''; b.number = ''; }
+  delete b.kigo; delete b.bango;
+  S.settings.myBank = b; saveSettings(); BANK_MODE = 'bank';
+  render();
+  setTimeout(() => $('[data-mb="branchCode"]')?.focus(), 0);
+}
+
 function viewSettings() {
   const st = S.settings;
   return `
@@ -657,14 +951,8 @@ function viewSettings() {
       <label class="f"><span class="lb">所属</span><input data-s="dept" value="${esc(st.dept)}" placeholder="例: 工事部"></label>
       <label class="f"><span class="lb">氏名</span><input data-s="name" value="${esc(st.name)}" placeholder="例: 山田 太郎"></label>
       <label class="f"><span class="lb">社員番号（あれば）</span><input data-s="empNo" value="${esc(st.empNo || '')}" placeholder="例: 1024"></label>
-      <details class="mybank" ${st.myBank && st.myBank.number ? '' : 'open'}><summary>${ic('card')}精算の振込先 ${st.myBank && st.myBank.number ? `<small>${esc([st.myBank.bankName, st.myBank.branchName, st.myBank.number].filter(Boolean).join(' '))}</small>` : '<small>（総務に提出するときに一緒に届きます）</small>'}</summary>
-        <div class="row2"><label class="f"><span class="lb">銀行コード（4けた）</span><input data-mb="bankCode" inputmode="numeric" maxlength="4" value="${esc((st.myBank || {}).bankCode || '')}" placeholder="0005"></label>
-          <label class="f"><span class="lb">銀行名（カナ）</span><input data-mb="bankName" value="${esc((st.myBank || {}).bankName || '')}" placeholder="ミツビシユーエフジェイ"></label></div>
-        <div class="row2"><label class="f"><span class="lb">支店コード（3けた）</span><input data-mb="branchCode" inputmode="numeric" maxlength="3" value="${esc((st.myBank || {}).branchCode || '')}" placeholder="001"></label>
-          <label class="f"><span class="lb">支店名（カナ）</span><input data-mb="branchName" value="${esc((st.myBank || {}).branchName || '')}" placeholder="ホンテン"></label></div>
-        <div class="row2"><label class="f"><span class="lb">種類</span><select data-mb="type">${[['1', '普通'], ['2', '当座'], ['4', '貯蓄']].map(([v, l]) => `<option value="${v}" ${((st.myBank || {}).type || '1') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-          <label class="f"><span class="lb">口座番号</span><input data-mb="number" inputmode="numeric" maxlength="7" value="${esc((st.myBank || {}).number || '')}"></label></div>
-        <label class="f"><span class="lb">口座名義（カナ）</span><input data-mb="holder" value="${esc((st.myBank || {}).holder || '')}" placeholder="ヤマダ タロウ"></label>
+      <details class="mybank" ${st.myBank && st.myBank.number && !BANK_OPEN ? '' : 'open'}><summary>${ic('card')}精算の振込先 ${st.myBank && st.myBank.number ? `<small>${esc(myBankShort(st.myBank))}</small>` : '<small>（総務に提出するときに一緒に届きます）</small>'}</summary>
+        <div id="myBankBox">${myBankHTML(st.myBank)}</div>
       </details>
       <p class="muted">名前・社員番号・振込先はこの端末だけの情報です（同期でほかの人の名前に変わることはありません）。</p>
     </section>
@@ -711,6 +999,7 @@ function viewSettings() {
     <section class="block">
       <h2>${ic('box')}データ</h2>
       <p class="muted" id="usage">${sh.gd.drive.used ? 'データはこの端末と Google ドライブに保存しています。' : 'データはこの端末の中だけに保存しています。機種変更やもしものために、ときどきバックアップしてください。'}</p>
+      <p class="muted">最後のバックアップ: <b>${lastBackup() ? new Date(lastBackup()).toLocaleString('ja-JP') : 'まだ'}</b>${sh.gd.drive.used ? '（Google ドライブには自動で保存しています）' : ''}</p>
       <p class="muted">パソコン版（このアドレスの最後に pc/ を付けたページ）では、送ったファイルをドラッグするだけで取り込めます。同じ経費は新しい方が残ります。</p>
       <div class="stack">
         <button class="btn primary" data-act="sendPc">${ic('share')}パソコンへ送る（LINE・メール・ドライブ）</button>
@@ -719,7 +1008,61 @@ function viewSettings() {
         <button class="btn ghost danger" data-act="wipe">${ic('trash')}すべてのデータを消す</button>
       </div>
     </section>
-    <p class="foot muted">ラク経費 ・ 端末内保存（サーバーなし）</p>`;
+    ${aboutBlocks()}
+    <p class="foot muted">ラク経費 ${APP_VERSION} ・ 端末内保存（サーバーなし）</p>`;
+}
+
+// ---- 困ったとき・問い合わせ・このアプリについて ----
+function diagText() {
+  return diagnostics({ app: 'phone', counts: { expenses: S.expenses.filter((e) => e.status !== 'draft').length, drafts: S.expenses.filter((e) => e.status === 'draft').length }, sync: sh.gd.drive.used ? 'Google ドライブ' : '', backup: lastBackup(), standalone: isStandalone() });
+}
+function aboutBlocks() {
+  const p = provider();
+  const r = rulesInfo();
+  const mail = mailtoHref(diagText());
+  const rows = [['問い合わせ先', p.name], ['メール', p.email], ['電話', p.tel], ['受付', p.hours]].filter(([, v]) => v);
+  return `
+    <section class="block" id="support">
+      <h2>${ic('mail')}困ったとき・問い合わせ</h2>
+      <a class="btn guide-link" href="guide/">${ic('search')}使い方ガイド（キーワードで探せます）</a>
+      ${rows.length ? `<dl class="contact">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${k === '電話' ? `<a href="tel:${esc(v.replace(/[^\d+]/g, ''))}">${esc(v)}</a>` : esc(v)}</dd>`).join('')}</dl>` : '<p class="muted">わからないことは、このアプリを配った人（会社の総務など）にたずねてください。</p>'}
+      <div class="stack">
+        ${mail ? `<a class="btn primary" href="${esc(mail)}">${ic('mail')}メールで問い合わせる（端末の情報つき）</a>` : ''}
+        <button class="btn" data-act="copyDiag">${ic('copy')}端末の情報をコピー（問い合わせに貼る）</button>
+      </div>
+      <p class="muted">端末の情報は、アプリの版・端末の種類・件数・最近のエラーです。名前・金額・取引先・口座番号は入りません。</p>
+    </section>
+    <section class="block" id="aboutApp">
+      <h2>${ic('info')}このアプリについて</h2>
+      <p>ラク経費 <b>${APP_VERSION}</b> 版　<button class="link" data-act="showNews">更新の内容</button></p>
+      <p class="muted ${r.stale ? 'warn-text' : ''}">税・インボイスのルール: ${r.label} 時点${r.stale ? '。1 年以上たっています。新しい版があるか、配った人にたずねてください' : ''}</p>
+      <p><a href="legal/?from=app#terms">利用規約</a> ・ <a href="legal/?from=app#privacy">プライバシーポリシー（データの扱い）</a></p>
+    </section>`;
+}
+function openNews(list = CHANGES.slice(0, 3)) {
+  openSheet(`
+    <div class="ed-head"><button class="icon-btn" data-act="sheetClose" aria-label="閉じる">${ic('x')}</button><b>更新の内容</b><span></span></div>
+    <div class="help news">
+      ${list.map((c) => `<h3>${esc(c.v)} 版 <small>${esc(c.date.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1年$2月$3日'))}</small></h3><ul>${c.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`).join('')}
+    </div>`, { onClose: () => { markSeen(); NEWS = []; if (S.tab === 'home') render(); } });
+}
+// 新しい版のお知らせ（ホームの上に 1 回だけ）
+let NEWS = [];
+function newsBanner() {
+  if (!NEWS.length) return '';
+  const c = NEWS[0];
+  return `<div class="note banner news">${ic('spark')}<span><b>新しい版（${esc(c.v)}）になりました</b><small>${esc(c.items.slice(0, 2).join('。'))}。ほか</small>
+    <span class="row-btns"><button class="chip on" data-act="showNews">くわしく</button><button class="chip" data-act="newsOk">とじる</button></span></span></div>`;
+}
+// 利用規約への同意（config.js の TERMS_VERSION を書いたときだけ）
+function openAgreement() {
+  openSheet(`
+    <div class="ed-head"><span></span><b>ラク経費を使う前に</b><span></span></div>
+    <div class="help agree">
+      <p>使いはじめる前に、<a href="legal/?from=app#terms">利用規約</a>と<a href="legal/?from=app#privacy">プライバシーポリシー（データの扱い）</a>を読んで、同意してください。</p>
+      <ul><li>データはこの端末の中に保存します（提供者のサーバーには送りません）</li><li>「AI で読む」を選んだときだけ、レシートの画像を AI に送ります</li></ul>
+      <button class="btn primary" data-act="agreeTerms">${ic('check')}同意して使いはじめる</button>
+    </div>`, { locked: true });
 }
 
 // ---- Google ドライブ（パソコン版と自動でそろえる） -------------------------------------------
@@ -756,7 +1099,7 @@ function render() {
   const a = document.activeElement;
   let keep = null;
   if (a && v.contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) {
-    const sel = a.id ? `#${a.id}` : a.dataset.s ? `[data-s="${a.dataset.s}"]` : null;
+    const sel = a.id ? `#${a.id}` : a.dataset.s ? `[data-s="${a.dataset.s}"]` : a.dataset.mb ? `[data-mb="${a.dataset.mb}"]` : a.dataset.yc ? `[data-yc="${a.dataset.yc}"]` : null;
     if (sel) { let caret = null; try { caret = a.selectionStart; } catch (_) { /* date など */ } keep = { sel, caret }; }
   }
   v.innerHTML = S.tab === 'home' ? viewHome() : S.tab === 'list' ? viewList() : S.tab === 'report' ? viewReport() : viewSettings();
@@ -780,6 +1123,16 @@ function go(tab) {
 // ---- 操作 --------------------------------------------------------------------
 
 const ACTIONS = {
+  copyDiag: async () => {
+    const t = diagText();
+    try { await navigator.clipboard.writeText(t); toast('端末の情報をコピーしました。問い合わせのメールなどに貼ってください'); } catch (_) {
+      openSheet(`<div class="ed-head"><button class="icon-btn" data-act="sheetClose" aria-label="閉じる">${ic('x')}</button><b>端末の情報</b><span></span></div><div class="help"><p class="muted">長押しで選んでコピーしてください。</p><textarea class="diag" readonly rows="10">${esc(t)}</textarea></div>`);
+    }
+  },
+  showNews: () => openNews(NEWS.length ? NEWS : CHANGES.slice(0, 3)),
+  newsOk: () => { markSeen(); NEWS = []; render(); },
+  agreeTerms: () => { agree(); closeSheet({ force: true }); toast('ありがとうございます。さっそく使えます'); },
+  bankMode: (b) => { BANK_MODE = b.dataset.v; BANK_OPEN = true; render(); const f = $(BANK_MODE === 'yucho' ? '[data-yc="kigo"]' : '#bankQ'); if (f) f.focus({ preventScroll: true }); },
   sheetClose: () => closeSheet(),
   camera: () => $('#camIn').click(),
   pick: () => $('#pickIn').click(),
@@ -808,6 +1161,14 @@ const ACTIONS = {
     </div>`, { cls: 'full' }),
   edSave: () => edSave(),
   edSaveNext: () => edSave({ next: true }),
+  edSaveDraft: () => edSave({ nextDraft: true }),
+  pickSite: () => openSitePicker(),
+  setSiteNew: () => { const v = ($('#newSite').value || '').trim(); if (!v) { toast('現場の名前を入れてください'); return; } setSite(v); },
+  submitNow: () => submitNow(),
+  fixList: () => openFixList(),
+  submitGo: () => { closeSheet(); doSubmit(repItems()); },
+  shareSub: () => S.lastSub && shareFile(S.lastSub.blob, S.lastSub.name),
+  saveSub: () => S.lastSub && download(S.lastSub.blob, S.lastSub.name),
   edDate: (b) => { const el = $('[data-f="date"]'); el.value = addDays(todayISO(), +b.dataset.d); edInput(el); },
   edReread: () => { if (ED) { ED.touched.clear(); ED.cur.auto = ['date', 'method', 'amount', 'payee', 'category', 'memo', 'invoiceNo', 'tax10', 'tax8']; reread(ED.cur.id); } },
   edDupOpen: (b) => { const d = byId(b.dataset.id); if (d) { closeSheet(); openEditor(d); } },
@@ -879,6 +1240,8 @@ const ACTIONS = {
   driveSync: async (b) => { b.disabled = true; const r = await sh.syncNow(); if (r.ok && !r.merged) toast('同期しました'); driveAfter(r); },
   driveOff: async () => { if (!confirm('Google ドライブとの同期をやめますか？（ドライブのファイルとこの端末のデータは消えません）')) return; sh.gd.disconnect(); render(); },
   backup: async () => backup(),
+  goDrive: () => { go('settings'); setTimeout(() => { const d = $('#drive'); if (d) d.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60); },
+  protectLater: () => { snooze(3); render(); toast('3 日後にまたお知らせします'); },
   sendPc: async () => backup({ send: true }),
   restore: () => $('#restoreIn').click(),
   wipe: async () => {
@@ -898,6 +1261,14 @@ document.addEventListener('click', async (ev) => {
   if (open) { const e = byId(open.dataset.open); if (e) openEditor(e); return; }
   const tpl = t.closest('[data-tpl]');
   if (tpl) { const x = S.templates.find((y) => y.id === tpl.dataset.tpl); if (x) useTemplate(x); return; }
+  const ss = t.closest('[data-setsite]');
+  if (ss) { setSite(ss.dataset.setsite); return; }
+  const bk = t.closest('[data-bank]');
+  if (bk) { BANK_OPEN = true; pickBank(bk.dataset.bank); return; }
+  const fx = t.closest('[data-fix]');
+  if (fx) { quickFix(fx.closest('[data-fixid]').dataset.fixid, fx.dataset.fix, fx.dataset.v); return; }
+  const fo = t.closest('[data-fixopen]');
+  if (fo) { const e = byId(fo.dataset.fixopen); const again = S.fixSubmit; closeSheet(); if (e) openEditor(e, { onDone: () => openFixList({ submit: again }) }); return; }
   // 編集画面
   if (ED) {
     const kind = t.closest('[data-kind]');
@@ -906,14 +1277,39 @@ document.addEventListener('click', async (ev) => {
       if (c.kind !== 'receipt' && !c.route) c.route = { from: '', to: '', round: true };
       if (c.kind === 'car') { if (!c.payee) c.payee = '自家用車'; if (!c.category) c.category = S.settings.carCategory; }
       if (c.kind === 'transit' && !c.category) c.category = '旅費交通費';
-      renderEditor(); return;
+      rerender(); return;
     }
     const cat = t.closest('[data-cat]');
-    if (cat) { ED.cur.category = cat.dataset.cat; ED.touched.add('category'); renderEditor(); return; }
+    if (cat) { ED.cur.category = cat.dataset.cat; ED.touched.add('category'); rerender(); return; }
     const site = t.closest('[data-site]');
-    if (site) { ED.cur.site = site.dataset.site; ED.touched.add('site'); renderEditor(); return; }
+    if (site) { ED.cur.site = site.dataset.site; ED.touched.add('site'); rerender(); return; }
     const m = t.closest('[data-method]');
-    if (m) { ED.cur.method = m.dataset.method; ED.touched.add('method'); ED.cur.auto = (ED.cur.auto || []).filter((k) => k !== 'method'); renderEditor(); return; }
+    if (m) { ED.cur.method = m.dataset.method; ED.touched.add('method'); ED.cur.auto = (ED.cur.auto || []).filter((k) => k !== 'method'); rerender(); return; }
+    // 内容・目的の候補
+    const mm = t.closest('[data-memo]');
+    if (mm) {
+      ED.cur.memo = mm.dataset.memo; ED.touched.add('memo');
+      const i = $('#edMemo'); if (i) i.value = ED.cur.memo;
+      $$('#edMemoChips [data-memo]').forEach((b) => b.classList.toggle('on', b.dataset.memo === ED.cur.memo));
+      const pb = $('#edPol'); if (pb) pb.innerHTML = polHTML(ED.cur);
+      return;
+    }
+    // 飲食の人数・相手先
+    const pp = t.closest('[data-people]');
+    if (pp) { ED.cur.people = +pp.dataset.people; ED.touched.add('people'); rerender(); return; }
+    const gg = t.closest('[data-guest]');
+    if (gg) { ED.cur.guests = gg.dataset.guest; ED.touched.add('guests'); rerender(); return; }
+    // よく使う区間
+    const rr = t.closest('[data-route]');
+    if (rr) {
+      const r = (ED.routes || [])[+rr.dataset.route]; const c = ED.cur;
+      if (r) {
+        c.route = { from: r.from, to: r.to, round: r.round }; ED.touched.add('route');
+        if (c.kind === 'transit') { c.fare = r.fare; if (r.payee && (!c.payee || c.payee === '電車・バス')) c.payee = r.payee; } else { c.km = r.km; if (r.rate != null) c.rate = r.rate; }
+        rerender();
+      }
+      return;
+    }
   }
   const st = t.closest('[data-status]');
   if (st && S.tab === 'list') { S.list.status = st.dataset.status; render(); return; }
@@ -929,6 +1325,16 @@ document.addEventListener('click', async (ev) => {
   if (dt) { S.templates = S.templates.filter((x) => x.id !== dt.dataset.deltpl); saveTemplates(); render(); }
 });
 
+// 入力欄から候補のボタンに指を移したとき: 欄の確定（change）で画面を描き直すと、押したボタンが消えて押せなくなる。
+// 指が離れて、押した操作が終わってから描き直す
+document.addEventListener('pointerdown', (ev) => { if (ED && ev.target.closest && ev.target.closest('#ed')) ED.ptr = true; }, true);
+document.addEventListener('pointerup', () => {
+  if (!ED || !ED.ptr) return;
+  setTimeout(() => { if (!ED) return; ED.ptr = false; if (ED.pendingRender) { ED.pendingRender = false; rerender(); } }, 0);
+}, true);
+
+document.addEventListener('toggle', (ev) => { if (ev.target.matches && ev.target.matches('details.mybank')) BANK_OPEN = ev.target.open; }, true);
+
 document.addEventListener('input', (ev) => {
   const el = ev.target;
   if (ED && el.dataset.f) { edInput(el); return; }
@@ -938,7 +1344,8 @@ document.addEventListener('input', (ev) => {
     saveSettings();
     return;
   }
-  if (el.dataset.mb) { S.settings.myBank = { type: '1', ...(S.settings.myBank || {}), [el.dataset.mb]: el.value.trim() }; saveSettings(); return; }
+  if (el.dataset.mb || el.dataset.yc) { myBankInput(el); return; }
+  if (el.id === 'bankQ') { const h = $('#bankHits'); if (h) h.innerHTML = bankHits(el.value); return; }
   if (el.id === 'q') { S.list.q = el.value; render(); return; }
   if (el.id === 'rAdv') { S.rep.advance = el.value; }
 });
@@ -948,16 +1355,14 @@ document.addEventListener('change', async (ev) => {
   if (ED && el.dataset.f) {
     edInput(el);
     if (el.dataset.f === 'amount' && el.value) { const n = num(el.value); el.value = n != null ? n.toLocaleString('ja-JP') : ''; }
-    if (['date', 'route.round', 'people', 'invoiceNo'].includes(el.dataset.f)) {
-      const y = $('.ed-body').scrollTop; renderEditor(); $('.ed-body').scrollTop = y;
-    }
+    if (['date', 'route.round', 'people', 'invoiceNo'].includes(el.dataset.f)) { if (ED.ptr) ED.pendingRender = true; else rerender(); }
     return;
   }
   if (el.dataset.s) {
     if (el.dataset.s === 'aiModel' || el.dataset.s === 'carCategory' || el.dataset.s === 'defaultMethod' || el.dataset.s === 'cardMethod') { S.settings[el.dataset.s] = el.value; saveSettings(); }
     return;
   }
-  if (el.dataset.mb) { S.settings.myBank = { type: '1', ...(S.settings.myBank || {}), [el.dataset.mb]: el.value.trim() }; saveSettings(); return; }
+  if (el.dataset.mb || el.dataset.yc) { myBankInput(el, { final: true }); const sm = $('details.mybank > summary small'); if (sm && S.settings.myBank && S.settings.myBank.number) sm.textContent = myBankShort(S.settings.myBank); return; }
   if (el.name === 'ocr') { S.settings.ocrMode = el.value; saveSettings(); render(); return; }
   if (el.id === 'rDone') { S.rep.includeDone = el.checked; render(); return; }
   if (el.id === 'rFrom' || el.id === 'rTo') { S.rep[el.id === 'rFrom' ? 'from' : 'to'] = el.value; render(); return; }
@@ -1009,6 +1414,7 @@ async function backup({ send = false } = {}) {
   const blob = await makeBackup();
   const name = `ラク経費_バックアップ_${todayISO()}.json`;
   if (send) await shareFile(blob, name); else download(blob, name);
+  markBackup(); render();
 }
 
 async function restore(file) {
@@ -1056,9 +1462,11 @@ async function takeShared() {
 // 締めた期間の記録を直そうとしたとき
 window.addEventListener('unhandledrejection', (ev) => { const r = ev.reason; if (r && r.name === 'LockedError') { ev.preventDefault(); toast(r.message); } });
 
+installErrorLog();
 async function start() {
   paintIcons();
   await loadAll();
+  NEWS = whatsNew({ hasData: S.expenses.length > 0 });
   resumePending();
   const tab = location.hash.replace('#', '');
   if (['home', 'list', 'report', 'settings'].includes(tab)) S.tab = tab;
@@ -1069,6 +1477,8 @@ async function start() {
   renderBadges();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
+    watchUpdates(() => toast('新しい版があります', { label: '読み込み直す', run: () => location.reload() }, 20000));
   }
+  if (needsAgreement()) openAgreement();
 }
 start();

@@ -5,6 +5,7 @@ import { prepareImage, readReceipt, canvasToBlob, rotateBlob } from './ocr.js';
 import { DEFAULT_CATEGORIES, payeeKey, toISODate, parseReceipt } from './parse.js';
 import { isPdf, readPdf } from './pdfin.js';
 import { parseEml } from './eml.js';
+import { fillFromMemory } from './assist.js';
 
 // ---- 小さな道具 --------------------------------------------------------------
 
@@ -38,7 +39,7 @@ export const DEF_SETTINGS = {
   advance: 0,
 };
 // 申請者ごとの情報（同期で上書きしない）
-export const PROFILE_KEYS = ['name', 'dept', 'empNo', 'myBank'];
+export const PROFILE_KEYS = ['name', 'dept', 'empNo', 'myBank', 'curSite'];
 export const METHODS = ['現金', '個人カード', '電子マネー', '会社カード', '請求書払い'];
 
 export const S = {
@@ -174,7 +175,7 @@ export function newExpense(over = {}) {
     status: 'draft',
     date: todayISO(),
     amount: null,
-    payee: '', category: '', site: recentSites()[0] || '',
+    payee: '', category: '', site: currentSite(),
     method: S.settings.defaultMethod || '現金',
     memo: '', invoiceNo: '', tax10: null, tax8: null,
     people: null, guests: '',
@@ -192,6 +193,8 @@ function recent(pick, limit) {
   return [...seen].slice(0, limit);
 }
 export const recentSites = () => recent((e) => [e.site], 30);
+// いまの現場（ホームで選んだもの。選んでいなければ最後に使った現場）。新しい経費に付く
+export const currentSite = () => (typeof S.settings.curSite === 'string' ? S.settings.curSite : recentSites()[0] || '');
 export const recentPayees = () => recent((e) => [e.payee], 80);
 export const recentPlaces = () => recent((e) => (e.route ? [e.route.from, e.route.to] : []), 40);
 
@@ -390,7 +393,7 @@ async function applyOcr(id, r) {
   const f = { ...r.fields };
   if (f.payment) f.method = f.payment === 'カード' ? S.settings.cardMethod : f.payment;
   const e = byId(id);
-  if (e) { fillFromOcr(e, f, r.engine); await saveExpense(e, { quiet: true }); }
+  if (e) { fillFromOcr(e, f, r.engine); fillFromMemory(e, S.expenses); await saveExpense(e, { quiet: true }); }
   emit('ocr-result', id, f, r.engine);
   emit('change');
 }
@@ -436,7 +439,7 @@ export async function commit(c) {
   const prev = S.expenses.find((x) => x.id === c.id);
   if (prev && prev.status === 'draft') logHistory('expense', null, { ...c, status: 'ok' }); // 確認待ち → 確定（新しく帳簿に入った）
   if (c.status === 'draft') c.status = 'ok';
-  c.auto = [];
+  c.auto = []; delete c.fromMemory;
   await saveExpense(c);
   learn(c);
   return c;

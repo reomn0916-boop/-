@@ -37,10 +37,11 @@ test('総務: 集める・確かめる・振り込む', { timeout: 240000 }, asy
       await P.reload(); await P.waitForSelector('.tabs');
       assert.equal(await P.evaluate(async () => (await import('/keihi/js/store.js')).S.settings.policy.name), '経費規程 2026年版');
       await P.click('.tabs [data-tab="report"]'); await P.click('[data-act="makePdf"]'); await P.waitForSelector('[data-act="settleSubmit"]', { timeout: 60000 });
-      const dp = P.waitForEvent('download');
       await P.click('[data-act="settleSubmit"]'); await P.waitForTimeout(400);
       if (await P.$('.confirm [data-c="1"]')) await P.click('.confirm [data-c="1"]'); // ルールに合わない経費の確認
-      const d = await dp; const f = path.join(tmp, file); await d.saveAs(f);
+      // できあがりの画面（［送る］［ファイルに保存する］）。iPhone の共有は押した直後でないと開けないので、ボタンを分けている
+      await P.waitForSelector('[data-act="shareSub"]', { timeout: 60000 });
+      const d = await download(P, () => P.click('[data-act="saveSub"]')); const f = path.join(tmp, file); await d.saveAs(f);
       assert.match(d.suggestedFilename(), /^精算の提出_/);
       assert.deepEqual(P.errors, []);
       return { P, file: f };
@@ -110,13 +111,13 @@ test('総務: 集める・確かめる・振り込む', { timeout: 240000 }, asy
     assert.ok(await G.$('#vpIn'));
     await G.fill('#vpIn', 'souko-2026'); await G.click('[data-act="vaultUnlock"]'); await G.waitForSelector('.lock-chip');
     await G.click('[data-act="apvTab"][data-id="people"]');
-    assert.match(await G.textContent('.apv-page'), /ユウチヨ/);
+    assert.match(await G.textContent('.apv-page'), /ゆうちょ銀行 ゼロイチハチ 普通 1234567/);
     assert.match(await G.textContent('.evt-log'), /承認|振込データ/);
     // 合言葉を変える → 新しい合言葉で開き、振込先も残る
     await G.click('[data-act="vaultChange"]'); await G.fill('#vcA', 'souko-2026'); await G.fill('#vcB', 'new-pass-77'); await G.fill('#vcC', 'new-pass-77'); await G.click('.modal [data-m="ok"]'); await G.waitForTimeout(1500);
     await G.click('[data-act="vaultLock"]'); await G.fill('#vpIn', 'souko-2026'); await G.click('[data-act="vaultUnlock"]'); await G.waitForTimeout(800); assert.ok(await G.$('#vpIn'));
     await G.fill('#vpIn', 'new-pass-77'); await G.click('[data-act="vaultUnlock"]'); await G.waitForSelector('.lock-chip');
-    await G.click('[data-act="apvTab"][data-id="people"]'); assert.match(await G.textContent('.apv-page'), /ユウチヨ/);
+    await G.click('[data-act="apvTab"][data-id="people"]'); assert.match(await G.textContent('.apv-page'), /ゆうちょ銀行 ゼロイチハチ 普通 1234567/);
     assert.deepEqual(G.errors, []);
   } finally { await browser.close(); srv.close(); }
 });

@@ -1,6 +1,9 @@
 // ラク経費 パソコン版: 画面と操作。データの扱いは ../js/store.js（スマホ版と共通・同じ保存場所）
 import * as st from '../js/store.js';
 import { usage } from '../js/db.js';
+import { lastBackup, markBackup } from '../js/protect.js';
+import { bankByCode } from '../js/banks.js';
+import { APP_VERSION, CHANGES, provider, rulesInfo, whatsNew, markSeen, watchUpdates, needsAgreement, agree, installErrorLog, diagnostics, mailtoHref } from '../js/about.js';
 import { readWithClaude, AI_MODELS, AiError } from '../js/ocr.js';
 import { DEFAULT_CATEGORIES, checkInvoiceNo } from '../js/parse.js';
 import { renderReport, pagesToPdf, toCSV, toJournalCSV, summarize, sortForReport, memoOf, renderStatements, toTrialCSV, toJournalBookCSV } from '../js/report.js';
@@ -155,6 +158,7 @@ function viewHome() {
   }
 
   return `
+    ${newsBanner()}
     ${FX.homeAlerts()}
     ${old.length ? `<button class="banner" data-act="settleOld">${ic('doc')}<span><b>先月までの未精算が ${old.length}件（${yen(sumOf(old))}）あります</b><small>精算書を作って提出しましょう</small></span><span class="banner-go">精算書を作る ${ic('arrowR')}</span></button>` : ''}
     <div class="kpis">
@@ -881,7 +885,7 @@ function viewTemplates() {
 // ===========================================================================
 function viewSettings() {
   const s = S.settings;
-  const lastBk = pget('lastBackup', 0);
+  const lastBk = Math.max(pget('lastBackup', 0), lastBackup());
   const theme = pget('theme', 'auto');
   const secs = [['who', '申請者'], ['ocr', '読み取り方'], ['input', '入力の初期値'], ['cats', '勘定科目'], ['data', 'データ・スマホ連携'], ...FX.SET_SECS, ['keys', 'キーボード'], ['about', 'このアプリについて']];
   return `<div class="settings">
@@ -892,7 +896,7 @@ function viewSettings() {
         <label class="fld"><span class="lb">所属</span><input data-s="dept" value="${esc(s.dept)}" placeholder="工事部"></label>
         <label class="fld"><span class="lb">氏名</span><input data-s="name" value="${esc(s.name)}" placeholder="山田 太郎"></label></div>
         <div class="row3"><label class="fld"><span class="lb">社員番号（あれば）</span><input data-s="empNo" value="${esc(s.empNo || '')}" placeholder="例: 1024"></label>
-        <div class="fld span2"><span class="lb">精算の振込先（総務に提出するときに一緒に届きます）</span><div class="row-inline">${s.myBank && s.myBank.number ? `<b>${esc([s.myBank.bankName || s.myBank.bankCode, s.myBank.branchName || s.myBank.branchCode, s.myBank.number, s.myBank.holder].filter(Boolean).join(' '))}</b>` : '<span class="muted">まだ入れていません</span>'}<button class="btn sm" data-act="myBankEdit">${ic('bank')}${s.myBank && s.myBank.number ? '直す' : '入れる'}</button></div></div></div>
+        <div class="fld span2"><span class="lb">精算の振込先（総務に提出するときに一緒に届きます）</span><div class="row-inline">${s.myBank && s.myBank.number ? `<b>${esc([(bankByCode(s.myBank.bankCode) || {}).name || s.myBank.bankName || s.myBank.bankCode, s.myBank.bankCode === '9900' && s.myBank.kigo ? `記号 ${s.myBank.kigo}-${s.myBank.bango || ''}` : s.myBank.branchName || s.myBank.branchCode, s.myBank.number, s.myBank.holder].filter(Boolean).join(' '))}</b>` : '<span class="muted">まだ入れていません</span>'}<button class="btn sm" data-act="myBankEdit">${ic('bank')}${s.myBank && s.myBank.number ? '直す' : '入れる'}</button></div></div></div>
         <p class="hint">名前・所属・社員番号・振込先はこの端末だけの情報です（Google ドライブの同期で、ほかの人の名前に変わることはありません）。</p></section>
 
       <section class="card" id="set-ocr"><h2>読み取り方</h2>
@@ -949,14 +953,54 @@ function viewSettings() {
       ${FX.settingsExtra()}
       <section class="card" id="set-keys"><h2>キーボード</h2>${shortcutsHTML()}</section>
 
-      <section class="card" id="set-about"><h2>このアプリについて</h2>
+      <section class="card" id="set-about"><h2>このアプリについて・問い合わせ</h2>
         <p><a class="btn" href="../guide/?from=pc">${ic('search')}使い方ガイドを開く（検索できます）</a></p>
-        <p>ラク経費 パソコン版。スマホ版（<a href="../">../</a>）と同じデータを使います（同じブラウザの場合）。インストールすると、エクスプローラーや Finder から画像・PDF を「このアプリで開く」で取り込めます。</p>
+        <p>ラク経費 パソコン版 <b>${APP_VERSION}</b> 版　<button class="link sm" data-act="showNews">更新の内容</button>　スマホ版（<a href="../">../</a>）と同じデータを使います（同じブラウザの場合）。インストールすると、エクスプローラーや Finder から画像・PDF を「このアプリで開く」で取り込めます。</p>
+        <p class="hint ${rulesInfo().stale ? 'warn' : ''}">税・インボイスのルール（経過措置・2割/3割特例・少額減価償却資産など）: ${rulesInfo().label} 時点${rulesInfo().stale ? '。1 年以上たっています。新しい版があるか確かめてください' : ''}</p>
+        ${supportHTML()}
+        <p><a href="../legal/?from=pc#terms">利用規約</a> ・ <a href="../legal/?from=pc#privacy">プライバシーポリシー（データの扱い）</a></p>
         <p class="muted">読み取り結果は必ず確かめてください。電子帳簿保存法への対応は会社の決まりと税理士の指示に従ってください。</p>
       </section>
     </div>
   </div>`;
 }
+// ---- 問い合わせ・更新のお知らせ ----
+function diagText() {
+  const ex = S.expenses;
+  return diagnostics({ app: 'pc', counts: { expenses: ex.filter((e) => e.status !== 'draft').length, drafts: ex.filter((e) => e.status === 'draft').length }, sync: FX.syncLabel(), backup: Math.max(pget('lastBackup', 0), lastBackup()) });
+}
+function supportHTML() {
+  const p = provider();
+  const rows = [['問い合わせ先', p.name], ['メール', p.email], ['電話', p.tel], ['受付', p.hours]].filter(([, v]) => v);
+  const mail = mailtoHref(diagText());
+  return `<div class="support">
+    ${rows.length ? `<dl class="contact">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '<p class="hint">わからないことは、このアプリを配った人（会社の総務など）にたずねてください。</p>'}
+    <div class="row-inline">${mail ? `<a class="btn primary" href="${esc(mail)}">${ic('send')}メールで問い合わせる（端末の情報つき）</a>` : ''}<button class="btn" data-act="copyDiag">${ic('copy')}端末の情報をコピー</button></div>
+    <p class="hint">端末の情報は、アプリの版・端末の種類・件数・最近のエラーです。名前・金額・取引先・口座番号は入りません。</p></div>`;
+}
+let NEWS = [];
+function newsBanner() {
+  if (!NEWS.length) return '';
+  const c = NEWS[0];
+  return `<div class="banner news">${ic('spark')}<span><b>新しい版（${esc(c.v)}）になりました</b><small>${esc(c.items.slice(0, 3).join('。'))}。ほか</small></span><button class="btn sm" data-act="showNews">くわしく</button><button class="btn sm ghost" data-act="newsOk">とじる</button></div>`;
+}
+async function showNews() {
+  const list = NEWS.length ? NEWS : CHANGES.slice(0, 3);
+  await modal({ title: '更新の内容', width: 620,
+    body: list.map((c) => `<h3 class="news-h">${esc(c.v)} 版 <small>${esc(c.date.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1年$2月$3日'))}</small></h3><ul class="news-list">${c.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`).join(''),
+    actions: [{ label: 'とじる', value: 'ok', kind: 'primary' }] });
+  if (NEWS.length) { markSeen(); NEWS = []; if (P.view === 'home') render(); }
+}
+async function askAgreement() {
+  while (needsAgreement()) {
+    const r = await modal({ title: 'ラク経費を使う前に', width: 520, dismiss: false,
+      body: `<p>使いはじめる前に、<a href="../legal/?from=pc#terms" target="_blank" rel="noopener">利用規約</a>と<a href="../legal/?from=pc#privacy" target="_blank" rel="noopener">プライバシーポリシー（データの扱い）</a>を読んで、同意してください。</p>
+        <ul class="news-list"><li>データはこのパソコンの中（と、選んだときは Google ドライブ）に保存します。提供者のサーバーには送りません</li><li>「AI で読む」を選んだときだけ、レシートの画像を AI に送ります</li></ul>`,
+      actions: [{ label: '同意して使いはじめる', value: 'ok', kind: 'primary' }] });
+    if (r === 'ok') { agree(); toast('ありがとうございます。さっそく使えます', { kind: 'ok' }); }
+  }
+}
+
 function shortcutsHTML() {
   const rows = [
     ['全体', [[[MOD, 'K'], '検索・操作'], [[MOD, 'O'], '画像・PDF を取り込む'], [['N'], '手で入力'], [['1〜9', '0'], '画面を切り替える'], [['?'], 'この一覧']]],
@@ -1022,7 +1066,7 @@ function renderChrome() {
   $('#navReport').textContent = un ? yen(un) : '';
   const pa = FX.pendingApprovals(); $('#navApv').textContent = pa ? String(pa) : ''; $('#navApv').className = pa ? 'count' : '';
   $('#reading').innerHTML = n ? `<span class="spin"></span>読み取り中 ${n}件` : '';
-  const lastBk = pget('lastBackup', 0);
+  const lastBk = Math.max(pget('lastBackup', 0), lastBackup());
   const oldest = Math.min(...S.expenses.map((e) => e.created || Date.now()));
   const stale = S.expenses.length >= 10 && (lastBk ? Date.now() - lastBk > 14 * 86400000 : Date.now() - oldest > 3 * 86400000);
   $('#sideFoot').innerHTML = `
@@ -1146,7 +1190,7 @@ async function backupNow() {
   const blob = await st.makeBackup();
   prog();
   download(blob, `ラク経費_バックアップ_${today()}.json`);
-  pset('lastBackup', Date.now());
+  pset('lastBackup', Date.now()); markBackup();
   renderChrome();
   toast('バックアップを保存しました', { kind: 'ok' });
 }
@@ -1286,6 +1330,9 @@ function setTheme(t) {
 function showShortcuts() { modal({ title: 'キーボードの操作', body: shortcutsHTML(), width: 720 }); }
 
 const ACTIONS = {
+  copyDiag: async () => { const t = diagText(); try { await navigator.clipboard.writeText(t); toast('端末の情報をコピーしました。問い合わせのメールなどに貼ってください', { kind: 'ok' }); } catch (_) { await modal({ title: '端末の情報', body: `<p class="hint">選んでコピーしてください。</p><textarea class="diag" readonly rows="10">${esc(t)}</textarea>`, actions: [{ label: 'とじる', value: 'ok' }] }); } },
+  showNews: () => showNews(),
+  newsOk: () => { markSeen(); NEWS = []; render(); },
   newIncome: () => { if (P.view !== 'books') { P.books.tab = 'income'; go('books'); } editLedger({ type: 'income', date: today(), debit: '売掛金', credit: '売上高' }); },
   newJournal: () => { if (P.view !== 'books') { P.books.tab = 'journal'; go('books'); } editLedger({ type: 'journal', date: today(), debit: '普通預金', credit: '売掛金' }); },
   fyPrev: () => { const r = shiftFY(booksRange(), -1); Object.assign(P.books, r); render(); },
@@ -1632,6 +1679,7 @@ async function start() {
   paint(document);
   $('#paletteKey').innerHTML = `<kbd>${MOD}</kbd><kbd>K</kbd>`;
   await st.loadAll();
+  NEWS = whatsNew({ hasData: S.expenses.length > 0 });
   FX.init({ P, render, renderChrome, go, openExpense, allJournals, rawJournals, fyOf, shiftFY, fyLabel, booksRange, accountOptions, emptyState, editLedger, printPages });
   st.resumePending();
   P.view = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'home';
@@ -1640,6 +1688,9 @@ async function start() {
   FX.startExtras();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});
+    watchUpdates(() => toast('新しい版があります。読み込み直すと使えます', { action: { label: '読み込み直す', run: () => location.reload() }, ms: 20000 }));
   }
+  askAgreement();
 }
+installErrorLog();
 start();

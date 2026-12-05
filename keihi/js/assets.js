@@ -13,7 +13,7 @@ export const DECLINING = {
 export const DEP_METHODS = {
   straight: '定額法',
   declining: '定率法（200%定率法）',
-  small: '少額減価償却資産（30万円未満を一度に経費）',
+  small: '少額減価償却資産（40万円未満を一度に経費。2026年3月までの取得は30万円未満）',
   lump3: '一括償却資産（20万円未満を3年で均等）',
 };
 
@@ -81,8 +81,11 @@ export function withholding(gross) {
   return Math.floor((g - 1000000) * 0.2042 + 102100);
 }
 
-// 少額減価償却資産の特例（30万円未満を一度に経費）: 1 年（その期）の合計は 300万円まで
+// 少額減価償却資産の特例（中小企業者等・青色申告の個人）: 1 年（その期）の合計は 300万円まで
+// 1 つの取得価額の上限: 2026年4月1日以後に取得した物は 40万円未満、それより前は 30万円未満（令和8年度税制改正。適用期限は 2029年3月31日）
 export const SMALL_LIMIT = 3000000;
+export const SMALL_FROM_2026 = '2026-04-01';
+export const smallAssetMax = (acquired) => (String(acquired || '') >= SMALL_FROM_2026 ? 400000 : 300000);
 export function smallAssetTotal(assets = [], { from, to }, exceptId = null) {
   return assets.filter((a) => a.method === 'small' && a.id !== exceptId && a.acquired >= from && a.acquired <= to).reduce((s, a) => s + Math.round(+a.cost || 0), 0);
 }

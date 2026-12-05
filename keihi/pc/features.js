@@ -6,13 +6,14 @@ import { booksOf, accountGroups, accountType, REVENUE_ACCOUNTS } from '../js/boo
 import { consumptionTax, TAX_METHODS, SIMPLE_RATES, siteReport, vehicleReport, payoutSummary, budgetStatus, yearCompare } from '../js/finance.js';
 import { decodeBytes, parseStatement, suggestRows, ledgerFromRows } from '../js/bank.js';
 import { invoiceTotals, nextInvoiceNo, overdueInvoices } from '../js/invoice.js';
-import { depreciationSchedule, DEP_METHODS, LIFE_HINTS, withholding, SMALL_LIMIT, smallAssetTotal, rateOf } from '../js/assets.js';
+import { depreciationSchedule, DEP_METHODS, LIFE_HINTS, withholding, SMALL_LIMIT, smallAssetTotal, smallAssetMax, rateOf } from '../js/assets.js';
 import { encodeSJIS, toYayoi, toMF } from '../js/exports.js';
 import { ruleJournal, aiJournal } from '../js/aijournal.js';
 import * as sh from '../js/share.js';
 import * as vault from '../js/vault.js';
 import { policyIssues, deadlineInfo, asPolicy, policyFile } from '../js/policy.js';
 import { toZenginKana, badKana, zenginTransfer, checkAccount } from '../js/zengin.js';
+import { findBanks, bankByCode, yuchoAccount, toKatakana, YUCHO } from '../js/banks.js';
 import { renderInvoice, pagesToPdf, taxPage, bluePage, toPayoutCSV } from '../js/report.js';
 import { $, $$, esc, ic, yen, md, ymd, jpYM, ago, toast, modal, confirmDialog, download } from './ui.js';
 import { FIELD_LABEL } from './editor.js';
@@ -326,7 +327,7 @@ async function editAsset(a0) {
         const n = $('#aNote', el); let msg = '';
         const fy = X.fyOf(a.acquired || today()); const smallSum = smallAssetTotal(bk().fixedAssets || [], fy, a.id) + (a.method === 'small' ? a.cost || 0 : 0);
         if (a.cost && a.cost < 100000) msg = '10万円未満の物は固定資産にしなくても、買った年の「消耗品費」にできます。';
-        else if (a.method === 'small' && a.cost >= 300000) msg = '少額減価償却資産の特例は 30万円未満の物だけです（青色申告の個人・中小企業者）。';
+        else if (a.method === 'small' && a.cost >= smallAssetMax(a.acquired)) msg = `少額減価償却資産の特例は ${smallAssetMax(a.acquired) / 10000}万円未満の物だけです（${smallAssetMax(a.acquired) === 400000 ? '2026年4月以後の取得' : '2026年3月までの取得'}・青色申告の個人・中小企業者）。`;
         else if (a.method === 'small' && smallSum > SMALL_LIMIT) msg = `少額減価償却資産の特例は 1 年に 300万円までです。この期の合計が ${yen(smallSum)} になります。`;
         else if (a.method === 'declining' && b.mode === 'sole') msg = '個人事業主の車・機械などは、届出をしていなければ定額法です（定率法は「減価償却資産の償却方法の届出書」が必要）。';
         else if (a.method === 'straight' && b.mode === 'corp' && a.account !== '建物') msg = '法人の車・機械・器具は、届出をしていなければ定率法です。';
@@ -676,7 +677,7 @@ const tampered = (s, e) => { const p = myPolicy(); return !!p && !!s.policyName 
 const issueCount = (s) => (s.items || []).reduce((n, e) => n + issuesOf(s, e).length, 0);
 const errCount = (s) => (s.items || []).reduce((n, e) => n + issuesOf(s, e).filter((x) => x.level === 'error').length + (tampered(s, e) ? 1 : 0), 0);
 const APV_TABS = [['inbox', '受け取り箱', 'inbox'], ['pay', '振込', 'cash'], ['people', '社員と振込先', 'pen'], ['rules', '会社のルール', 'shield'], ['mine', '自分の精算', 'send']];
-const bankText = (b) => (b && b.number ? `${b.bankName || b.bankCode || ''} ${b.branchName || b.branchCode || ''} ${{ 1: '普通', 2: '当座', 4: '貯蓄', 9: 'その他' }[b.type || '1']} ${b.number}` : '');
+const bankText = (b) => (b && b.number ? `${(bankByCode(b.bankCode) || {}).name || b.bankName || b.bankCode || ''} ${b.branchName || b.branchCode || ''} ${{ 1: '普通', 2: '当座', 4: '貯蓄', 9: 'その他' }[b.type || '1']} ${b.number}${b.bankCode === YUCHO && b.kigo ? `（記号 ${b.kigo}・番号 ${b.bango || ''}）` : ''}` : '');
 
 export function viewApprovals() {
   if (!apvCache) { loadApprovals().then(() => X.render()); return '<div class="empty"><span class="spin"></span></div>'; }
@@ -825,22 +826,79 @@ function selectedPay() {
 }
 async function editAccount(title, cur = {}, { sender = false } = {}) {
   const a = { type: '1', ...cur };
-  const r = await modal({ title, width: 620,
+  const yc = a.bankCode === YUCHO && a.kigo;
+  const known = bankByCode(a.bankCode);
+  const r = await modal({ title, width: 640,
     body: `<div class="acct-form">
       ${sender ? `<div class="row2"><label class="fld"><span class="lb">委託者コード（銀行から伝えられた 10 けた）</span><input id="acCode" inputmode="numeric" maxlength="10" value="${esc(a.code || '')}"></label>
         <label class="fld"><span class="lb">委託者名（カナ）</span><input id="acName" value="${esc(a.name || '')}" placeholder="例: カ）ヤマダコウギョウ"></label></div>` : ''}
-      <div class="row4"><label class="fld"><span class="lb">銀行コード（4 けた）</span><input id="acBank" inputmode="numeric" maxlength="4" value="${esc(a.bankCode || '')}" placeholder="0005"></label>
-        <label class="fld span2"><span class="lb">銀行名（カナ）</span><input id="acBankN" value="${esc(a.bankName || '')}" placeholder="ミツビシユーエフジェイ"></label>
-        <label class="fld"><span class="lb">支店コード（3 けた）</span><input id="acBr" inputmode="numeric" maxlength="3" value="${esc(a.branchCode || '')}" placeholder="001"></label></div>
+      <label class="fld"><span class="lb">銀行を名前で探す</span><input id="acQ" autocomplete="off" placeholder="例: みずほ、三井住友、楽天、ゆうちょ、0005"></label>
+      <div class="chips ac-hits" id="acHits"></div>
+      <details class="ac-yc" id="acYc" ${yc ? 'open' : ''}><summary>ゆうちょ銀行の「記号・番号」から入れる</summary>
+        <div class="row2"><label class="fld"><span class="lb">記号（5 けた）</span><input id="acKigo" inputmode="numeric" maxlength="5" autocomplete="off" value="${esc(a.kigo || '')}" placeholder="10180"></label>
+          <label class="fld"><span class="lb">番号（8 けたまで）</span><input id="acBango" inputmode="numeric" maxlength="8" autocomplete="off" value="${esc(a.bango || '')}" placeholder="12345671"></label></div>
+        <p class="hint" id="acYcOut">通帳の表紙やキャッシュカードの記号・番号を入れると、振込用の店名・種類・口座番号を下の欄に入れます。念のため通帳やゆうちょ銀行のサイトでも確かめてください。</p></details>
+      <div class="row4"><label class="fld"><span class="lb">銀行コード（4 けた）</span><input id="acBank" inputmode="numeric" maxlength="4" autocomplete="off" value="${esc(a.bankCode || '')}" placeholder="0005"></label>
+        <label class="fld span2"><span class="lb">銀行名（カナ）<em class="ac-known" id="acKnown">${known ? esc(known.name) : ''}</em></span><input id="acBankN" value="${esc(a.bankName || '')}" placeholder="ミツビシユーエフジエイ"></label>
+        <label class="fld"><span class="lb">支店コード（3 けた）</span><input id="acBr" inputmode="numeric" maxlength="3" autocomplete="off" value="${esc(a.branchCode || '')}" placeholder="001"></label></div>
       <div class="row4"><label class="fld span2"><span class="lb">支店名（カナ）</span><input id="acBrN" value="${esc(a.branchName || '')}" placeholder="ホンテン"></label>
         <label class="fld"><span class="lb">種類</span>${select('acType', [['1', '普通'], ['2', '当座'], ['4', '貯蓄']], a.type, 'card')}</label>
-        <label class="fld"><span class="lb">口座番号</span><input id="acNo" inputmode="numeric" maxlength="7" value="${esc(a.number || '')}"></label></div>
+        <label class="fld"><span class="lb">口座番号</span><input id="acNo" inputmode="numeric" maxlength="7" autocomplete="off" value="${esc(a.number || '')}"></label></div>
       ${sender ? '' : `<label class="fld"><span class="lb">口座名義（カナ）</span><input id="acHolder" value="${esc(a.holder || '')}" placeholder="ヤマダ タロウ"></label>`}
-      <p class="hint">銀行コード・支店コードは、通帳やキャッシュカード、銀行のサイトで確かめられます。カナは全角でも大丈夫です（自動で半角にします）。</p>
+      <p class="hint">銀行コード・支店コードは、通帳やキャッシュカード、銀行のサイトで確かめられます。カナはひらがな・全角でも大丈夫です（振込データでは自動で半角にします）。</p>
+      <p class="hint ac-st" id="acSt"></p>
       <p class="form-err" hidden></p></div>`,
     actions: [{ label: 'やめる', value: 'no' }, { label: '保存', value: 'ok', kind: 'primary' }],
     onMount: (el) => {
-      const read = () => { Object.assign(a, { bankCode: $('#acBank', el).value.trim(), bankName: $('#acBankN', el).value.trim(), branchCode: $('#acBr', el).value.trim(), branchName: $('#acBrN', el).value.trim(), type: $('#acType', el).value, number: $('#acNo', el).value.trim() }); if (sender) { a.code = $('#acCode', el).value.trim(); a.name = $('#acName', el).value.trim(); } else a.holder = $('#acHolder', el).value.trim(); };
+      const val = (id) => $(id, el).value.trim();
+      const read = () => {
+        Object.assign(a, { bankCode: val('#acBank'), bankName: val('#acBankN'), branchCode: val('#acBr'), branchName: val('#acBrN'), type: $('#acType', el).value, number: val('#acNo') });
+        if (a.bankCode === YUCHO && val('#acKigo')) { a.kigo = val('#acKigo').replace(/\D/g, ''); a.bango = val('#acBango').replace(/\D/g, ''); } else { delete a.kigo; delete a.bango; }
+        if (sender) { a.code = val('#acCode'); a.name = val('#acName'); } else a.holder = val('#acHolder');
+      };
+      const status = () => {
+        read();
+        const errs = checkAccount(sender ? { ...a, holder: a.name || 'X' } : a);
+        const any = ['bankCode', 'branchCode', 'number'].some((k) => a[k]);
+        $('#acSt', el).innerHTML = !any ? '' : errs.length ? `<span class="warn-text">${ic('warn')}あと: ${esc(errs.join('・'))}</span>` : `<span class="ok-text">${ic('check')}振り込みに必要なところは入っています</span>`;
+      };
+      const setBank = (b) => {
+        const prev = $('#acBank', el).value.trim();
+        if (prev && prev !== b.code) { ['#acBr', '#acBrN', '#acNo', '#acKigo', '#acBango'].forEach((id) => { $(id, el).value = ''; }); $('#acYcOut', el).textContent = ''; } // 別の銀行に変えたら、前の銀行の支店・番号は消す
+        $('#acBank', el).value = b.code; $('#acBankN', el).value = b.kana; $('#acKnown', el).textContent = b.name;
+        $('#acHits', el).innerHTML = ''; $('#acQ', el).value = '';
+        if (b.code === YUCHO) { $('#acYc', el).open = true; $('#acKigo', el).focus(); } else { $('#acYc', el).open = false; $('#acBr', el).focus(); }
+        status();
+      };
+      const yucho = (final) => {
+        const out = yuchoAccount($('#acKigo', el).value, $('#acBango', el).value);
+        const o = $('#acYcOut', el);
+        if (out.error) { if ($('#acKigo', el).value || $('#acBango', el).value) o.innerHTML = `<span class="${final ? 'warn-text' : ''}">${esc(out.error)}</span>`; return; }
+        $('#acBank', el).value = out.bankCode; $('#acBankN', el).value = out.bankName; $('#acKnown', el).textContent = 'ゆうちょ銀行';
+        $('#acBr', el).value = out.branchCode; $('#acBrN', el).value = out.branchName; $('#acType', el).value = out.type; $('#acNo', el).value = out.number;
+        o.innerHTML = `振込用: <b>${esc(out.branchKanji)}（${esc(out.branchName)}）</b>・店番 ${out.branchCode}・${{ 1: '普通', 2: '当座' }[out.type]}・口座番号 <b>${out.number}</b>（下の欄に入れました）`;
+        status();
+      };
+      el.addEventListener('input', (ev) => {
+        const t = ev.target;
+        if (t.id === 'acQ') {
+          const hits = findBanks(t.value);
+          $('#acHits', el).innerHTML = hits.length ? hits.map((b) => `<button type="button" class="chip" data-bank="${b.code}">${esc(b.name)} <small>${b.code}</small></button>`).join('')
+            : t.value.trim() ? '<span class="hint">一覧にありません。銀行コード（4 けた）を通帳や銀行のサイトで確かめて入れてください</span>' : '';
+          return;
+        }
+        if (t.id === 'acKigo' || t.id === 'acBango') { yucho(false); return; }
+        if (t.id === 'acBank') { const k = bankByCode(t.value.trim()); $('#acKnown', el).textContent = k ? k.name : ''; if (k && !$('#acBankN', el).value.trim()) $('#acBankN', el).value = k.kana; }
+        status();
+      });
+      el.addEventListener('change', (ev) => {
+        const t = ev.target;
+        if (['acBank', 'acBr', 'acNo', 'acKigo', 'acBango', 'acCode'].includes(t.id)) t.value = t.value.normalize('NFKC').replace(/\D/g, '');
+        if (['acBankN', 'acBrN', 'acHolder', 'acName'].includes(t.id)) t.value = toKatakana(t.value);
+        if (t.id === 'acKigo' || t.id === 'acBango') yucho(true); else status();
+      });
+      el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-bank]'); if (b) { ev.preventDefault(); setBank(bankByCode(b.dataset.bank)); } });
+      status();
       guard(el, ['ok'], () => { read(); const errs = checkAccount(sender ? { ...a, holder: a.name || 'X' } : a); if (sender && !/^\d{10}$/.test(a.code || '')) errs.unshift('委託者コード（10 けた）'); if (sender && badKana(toZenginKana(a.name)).length) errs.push(`委託者名に使えない文字（${badKana(toZenginKana(a.name)).join('')}）`); return errs.length ? `確かめてください: ${errs.join('・')}` : ''; });
     } });
   return r === 'ok' ? a : null;
@@ -1264,6 +1322,8 @@ ${co}
   download(new Blob([`\ufeff${t}`], { type: 'text/plain' }), `事務処理規程_ひな形_${safe(co)}.txt`);
   toast('事務処理規程のひな形を保存しました（空欄を埋めて使ってください）', { kind: 'ok' });
 }
+// 問い合わせ用: 同期のようす（フォルダ名などは出さない）
+export const syncLabel = () => (sh.gd.drive.used ? 'Google ドライブ' : sh.syncState.handle ? '同期フォルダ' : '');
 export function syncFoot() {
   const s = sh.syncState;
   if (sh.gd.drive.used) {

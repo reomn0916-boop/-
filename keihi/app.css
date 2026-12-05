@@ -376,3 +376,74 @@ ul.rules { margin: 4px 0 10px; padding-left: 20px; font-size: 14px; }
 .rep-item .a small.apv { display: block; font-size: 11px; font-weight: 700; }
 .rep-item .a small.apv.approved { color: var(--accent); }
 .rep-item .a small.apv.rejected { color: var(--danger); }
+
+/* 記入の手助け: 必須の印・前回の番号・人数・区間・足りないところ */
+.req { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; background: var(--danger); color: #fff; font-size: 10.5px; font-style: normal; font-weight: 800; vertical-align: 1px; }
+.hint.mem { color: var(--warn); display: flex; gap: 6px; align-items: flex-start; }
+.hint.mem .ic { width: 14px; height: 14px; flex: none; margin-top: 2px; }
+.people-in { width: 76px; min-height: 34px; padding: 4px 10px; border-radius: 99px; text-align: center; }
+.route-chips { margin: 0 0 8px; }
+.mid .miss { font-size: 12px; font-weight: 700; color: var(--warn); display: flex; align-items: center; gap: 4px; white-space: nowrap; overflow: hidden; }
+.mid .miss .ic { width: 13px; height: 13px; flex: none; }
+.ed-foot .btn small { font-weight: 600; font-size: 12px; opacity: .8; }
+
+/* いまの現場 */
+.site-bar { width: 100%; display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: var(--card); border: 1.5px solid var(--line); text-align: left; color: var(--ink); }
+.site-bar > .ic { color: var(--accent); width: 22px; height: 22px; flex: none; }
+.site-bar span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.site-bar small { font-size: 12px; color: var(--sub); }
+.site-bar b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.site-bar em { font-style: normal; font-weight: 700; color: var(--accent); font-size: 14px; }
+.site-bar.warn { border-color: #e0a800; background: var(--warn-bg); }
+.pick-site { padding: 12px 16px calc(env(safe-area-inset-bottom) + 20px); }
+.pick-site .row { margin-top: 14px; display: flex; gap: 8px; }
+.pick-site .row input { flex: 1; min-width: 0; }
+
+/* データを守る */
+.note.protect { align-items: flex-start; }
+.note .row-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+/* 出す前の確認・提出ファイル */
+.fix-list { padding: 12px 16px calc(env(safe-area-inset-bottom) + 20px); overflow-y: auto; }
+.fix-item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
+.fix-head { display: flex; justify-content: space-between; gap: 8px; }
+.fix-item .chips small { align-self: center; font-size: 12px; color: var(--sub); font-weight: 700; }
+.fix-item > .chip { margin-top: 8px; }
+.ok-msg { display: flex; gap: 8px; align-items: center; font-weight: 700; color: var(--accent); }
+.fix-list .stack, .sub-res .stack { margin-top: 16px; }
+.done-msg { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0 12px; }
+.done-msg .ic { color: var(--accent); width: 28px; height: 28px; flex: none; }
+.done-msg b { display: block; font-size: 17px; }
+.done-msg small { color: var(--sub); }
+.next-steps { margin: 18px 0 0; padding-left: 20px; color: var(--sub); font-size: 14px; line-height: 1.7; }
+.note .row-btns .chip { min-height: 30px; font-size: 13px; padding: 3px 10px; }
+.note.protect small { display: block; line-height: 1.55; }
+
+/* 精算の振込先: 銀行を名前で選ぶ・ゆうちょの記号番号 */
+.mybank .bank-mode { margin: 10px 0 4px; }
+.mybank .bank-hits { margin: 6px 0 2px; min-height: 0; }
+.mybank .bank-hits .chip small { font-weight: 500; color: var(--sub); }
+.mybank .bank-hits .muted { font-size: 13px; }
+.mybank .bank-known { margin: 2px 0 0; min-height: 0; font-size: 13px; color: var(--accent); }
+.mybank .bank-known:empty { display: none; }
+.mybank .bank-known .ic, .bank-st .ic { width: 16px; height: 16px; vertical-align: -3px; margin-right: 3px; }
+.yc-out { margin: 6px 0; padding: 10px 12px; border-radius: 10px; background: var(--soft); font-size: 14px; line-height: 1.6; }
+.bank-st { margin: 8px 0 4px; font-size: 14px; }
+.warn-text { color: var(--warn); font-weight: 600; }
+.ok-text { color: var(--accent); font-weight: 600; }
+
+/* 困ったとき・問い合わせ・このアプリについて・更新のお知らせ・同意 */
+#support .guide-link { display: flex; width: 100%; text-decoration: none; margin: 4px 0 10px; }
+dl.contact { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 6px 0 10px; font-size: 15px; }
+dl.contact dt { color: var(--sub); font-weight: 700; }
+dl.contact dd { margin: 0; overflow-wrap: anywhere; }
+#aboutApp p { margin: 6px 0; }
+#aboutApp .link { margin: 0 0 0 4px; }
+.note.news { align-items: flex-start; }
+.help.news h3 { font-size: 16px; margin: 14px 0 2px; }
+.help.news h3 small { font-weight: 500; color: var(--sub); font-size: 13px; margin-left: 6px; }
+.help.news li { margin: 6px 0; }
+.help.agree p { line-height: 1.8; }
+.help.agree .btn { width: 100%; margin-top: 12px; }
+textarea.diag { width: 100%; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); }
+a.btn { text-decoration: none; }

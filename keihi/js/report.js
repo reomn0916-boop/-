@@ -620,12 +620,12 @@ export function taxPage(tax, st, settings, books) {
   row('課税仕入・経費（税込）', tax.buyBase); row('仕入れに含まれる消費税（控除できる分）', tax.buyTax, { b: true });
   if (tax.noInvCount) row(`うち登録番号なし ${tax.noInvCount}件で控除が減った分`, tax.noInvoiceCut, { sub: true });
   y += 6;
-  const names = { general: '一般課税（原則）', simple: `簡易課税（みなし仕入率 ${books.simpleRate || 70}%）`, twoTenths: '2割特例' };
+  const names = { general: '一般課税（原則）', simple: `簡易課税（みなし仕入率 ${books.simpleRate || 70}%）`, twoTenths: '2割特例', threeTenths: '3割特例' };
   rect(g, L, y - 4, 160, 8, { fill: HEAD, stroke: null }); text(g, '計算方法ごとの納める税額（国税＋地方税・100円未満切り捨て）', L + 2, y, { size: 3.1, weight: 700 }); y += 8;
-  for (const k of ['general', 'simple', 'twoTenths']) row(`${names[k]}${k === tax.method ? '　← 設定中' : ''}${k === tax.best ? '　★ いちばん少ない' : ''}`, tax.byMethod[k], { b: k === tax.method });
+  for (const k of ['general', 'simple', 'twoTenths', 'threeTenths'].filter((x) => tax.byMethod[x] != null)) row(`${names[k]}${k === tax.method ? '　← 設定中' : ''}${k === tax.best ? '　★ いちばん少ない' : ''}`, tax.byMethod[k], { b: k === tax.method });
   y += 6;
-  ['税込の記録から逆算した目安です（税込経理）。端数の計算や、簡易課税・2割特例を使えるかどうか（届出・基準期間の売上）は税務署・税理士に確かめてください。',
-    '登録番号のない仕入れは、2026年9月までは8割、2029年9月までは5割を控除できる経過措置で計算しています。'].forEach((t) => { text(g, t, L, y, { size: 2.6, color: SUB, maxMm: 160 }); y += 5.5; });
+  ['税込の記録から逆算した目安です（税込経理）。端数の計算や、簡易課税・2割特例・3割特例を使えるかどうか（届出・基準期間の売上）は税務署・税理士に確かめてください。',
+    '登録番号のない仕入れは経過措置で、2026年9月までは8割、2028年9月までは7割、2030年9月までは5割、2031年9月までは3割を控除するとして計算しています（令和8年度税制改正）。'].forEach((t) => { text(g, t, L, y, { size: 2.6, color: SUB, maxMm: 160 }); y += 5.5; });
   return c;
 }
 

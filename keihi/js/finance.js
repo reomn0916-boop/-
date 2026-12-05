@@ -171,7 +171,7 @@ function hints({ b, expenses, ledger, cur, a, today }) {
   const out = [];
   const inCur = expenses.filter((e) => e.status !== 'draft' && inR(e.date, cur.from, cur.to));
   const big = inCur.filter((e) => e.amount >= 100000 && ['消耗品費', '工具器具備品', '雑費'].includes(e.category));
-  if (big.length) out.push({ title: '10万円以上の買い物', text: `${big.length}件あります。10万円以上の物は固定資産です。${b.mode === 'sole' ? '青色申告なら30万円未満は「少額減価償却資産」として一度に経費にできます。' : '中小法人なら30万円未満は少額減価償却資産の特例が使えます。'}［帳簿 → 固定資産］で登録してください。` });
+  if (big.length) out.push({ title: '10万円以上の買い物', text: `${big.length}件あります。10万円以上の物は固定資産です。${b.mode === 'sole' ? '青色申告なら40万円未満（2026年3月までの取得は30万円未満）は「少額減価償却資産」として一度に経費にできます。' : '中小法人なら40万円未満（2026年3月までの取得は30万円未満）は少額減価償却資産の特例が使えます。'}［帳簿 → 固定資産］で登録してください。` });
   const noInv = inCur.filter((e) => !e.invoiceNo && e.kind === 'receipt' && !['租税公課'].includes(e.category));
   if (inCur.length && noInv.length / inCur.length > 0.3) out.push({ title: '登録番号のない領収書', text: `経費の ${Math.round((noInv.length / inCur.length) * 100)}% に登録番号（インボイス）がありません。課税事業者なら仕入税額控除が減ります。よく使う店は登録番号を確かめましょう。` });
   if (b.mode === 'sole') {

@@ -5,6 +5,7 @@ import {
 } from '../js/store.js';
 import { modal } from './ui.js';
 import { policyIssues } from '../js/policy.js';
+import { fillFromMemory, memoSuggestions, routeMemory, recentRoutes, requiredFields } from '../js/assist.js';
 import { checkInvoiceNo, guessCategory } from '../js/parse.js';
 import { $, $$, esc, ic, yen, kbd, MOD, toast, confirmDialog, mdw } from './ui.js';
 
@@ -83,7 +84,7 @@ export class Editor {
     this.mount();
     this.off = [
       on('ocr', (id) => { if (id === this.cur.id) this.renderOcr(); }),
-      on('ocr-result', (id, f, engine) => { if (id === this.cur.id) this.sync(fillFromOcr(this.cur, f, engine, this.touched)); }),
+      on('ocr-result', (id, f, engine) => { if (id === this.cur.id) this.sync([...fillFromOcr(this.cur, f, engine, this.touched), ...fillFromMemory(this.cur, S.expenses, { touched: this.touched })]); }),
       on('image', (imgId) => { if (imgId === this.cur.imageId) this.loadImage(); }),
     ];
   }
@@ -171,6 +172,10 @@ export class Editor {
     const sites = recentSites().slice(0, 5);
     const rate = c.rate != null ? c.rate : S.settings.carRate;
     const scroll = this.form.scrollTop;
+    const req = requiredFields(S.settings.policy, c);
+    const R = (k) => (req.has(k) ? '<em class="req">必須</em>' : '');
+    this.routes = c.kind !== 'receipt' ? recentRoutes(S.expenses, c.kind, 5) : [];
+    const memInv = (c.fromMemory || []).includes('invoiceNo') && !this.touched.has('invoiceNo');
     this.form.innerHTML = `
       <div class="ocr-line" data-ocr></div>
       ${c.ocr && c.ocr.notReceipt ? `<div class="note warn">${ic('warn')}レシート・領収書ではないかもしれません</div>` : ''}
@@ -184,6 +189,7 @@ export class Editor {
         <label class="fld amt${chk('amount')}"><span class="lb">金額（税込）</span>
           <span class="amt-in"><em>¥</em><input data-f="amount" inputmode="numeric" autocomplete="off" placeholder="0" value="${c.amount != null ? c.amount.toLocaleString('ja-JP') : ''}"></span></label>` : `
         <div class="fld"><span class="lb">区間</span>
+          ${this.routes.length ? `<div class="chips sm route-chips">${this.routes.map((r, i) => `<button class="chip sm" data-route="${i}" tabindex="-1">${esc(r.from)} → ${esc(r.to)}${r.round ? '（往復）' : ''}${c.kind === 'transit' && r.fare ? ` ${yen(r.fare)}` : c.kind === 'car' && r.km ? ` ${r.km}km` : ''}</button>`).join('')}</div>` : ''}
           <div class="route"><input data-f="route.from" list="dlPlace" placeholder="出発（例: 本社）" value="${esc(route.from)}"><span>→</span><input data-f="route.to" list="dlPlace" placeholder="到着（例: A現場）" value="${esc(route.to)}">
           <label class="check-pill"><input type="checkbox" data-f="route.round" ${route.round ? 'checked' : ''}><span>往復</span></label></div></div>
         ${c.kind === 'transit' ? `
@@ -205,14 +211,15 @@ export class Editor {
       <label class="fld${chk('payee')}"><span class="lb">支払先</span><input data-f="payee" list="dlPayee" autocomplete="off" placeholder="${c.kind === 'car' ? '自家用車' : c.kind === 'transit' ? '例: JR東日本' : '店名・会社名'}" value="${esc(c.payee)}"></label>
       <div class="fld${chk('category')}"><span class="lb">勘定科目</span>
         <div class="chips" role="radiogroup" aria-label="勘定科目">${cats().map((k) => `<button role="radio" aria-checked="${c.category === k}" class="chip ${c.category === k ? 'on' : ''}" data-cat="${esc(k)}">${esc(k)}</button>`).join('')}</div></div>
-      <div class="fld"><span class="lb">現場・案件</span>
-        <input data-f="site" list="dlSite" autocomplete="off" placeholder="例: ○○邸新築工事（なしでも可）" value="${esc(c.site)}">
+      <div class="fld"><span class="lb">現場・案件${R('site')}</span>
+        <input data-f="site" list="dlSite" autocomplete="off" placeholder="例: ○○邸新築工事${req.has('site') ? '' : '（なしでも可）'}" value="${esc(c.site)}">
         ${sites.length ? `<div class="chips sm">${sites.map((s) => `<button class="chip sm ${c.site === s ? 'on' : ''}" data-site="${esc(s)}" tabindex="-1">${esc(s)}</button>`).join('')}</div>` : ''}</div>
-      <label class="fld"><span class="lb">内容・目的</span><input data-f="memo" autocomplete="off" placeholder="例: 養生テープ・軍手 / ○○様と打合せ" value="${esc(c.memo)}"></label>
+      <div class="fld"><label class="lb" for="pcMemo">内容・目的${R('memo')}</label><input id="pcMemo" data-f="memo" autocomplete="off" placeholder="例: 養生テープ・軍手 / ○○様と打合せ" value="${esc(c.memo)}">
+        <div class="chips sm" data-memochips>${this.memoChips()}</div></div>
       ${showPeople ? `
         <div class="row2">
-          <label class="fld"><span class="lb">人数（自分を含む）</span><input data-f="people" inputmode="numeric" value="${c.people ?? ''}" placeholder="例: 3"></label>
-          <label class="fld"><span class="lb">相手先</span><input data-f="guests" value="${esc(c.guests)}" placeholder="例: ○○工務店 山田様"></label>
+          <label class="fld"><span class="lb">人数（自分を含む）${R('people')}</span><input data-f="people" inputmode="numeric" value="${c.people ?? ''}" placeholder="例: 3"></label>
+          <label class="fld"><span class="lb">相手先${R('guests')}</span><input data-f="guests" value="${esc(c.guests)}" placeholder="例: ○○工務店 山田様"></label>
         </div>
         ${perHead ? `<p class="hint">1人あたり ${yen(perHead)}${c.category === '接待交際費' && perHead <= 10000 ? '　— 1人 1万円以下の飲食は、相手先・人数を書けば交際費から外せます' : ''}</p>` : ''}` : ''}
       ${(S.settings.vehicles || []).length && (c.kind === 'car' || c.vehicle || ['車両費', '旅費交通費', '修繕費', '保険料', '租税公課'].includes(c.category)) ? `
@@ -232,6 +239,7 @@ export class Editor {
           <label class="fld"><span class="lb">10%対象</span><span class="amt-in sm"><em>¥</em><input data-f="tax10" inputmode="numeric" value="${c.tax10 ?? ''}"></span></label>
           <label class="fld"><span class="lb">8%対象</span><span class="amt-in sm"><em>¥</em><input data-f="tax8" inputmode="numeric" value="${c.tax8 ?? ''}"></span></label>
         </div>
+        ${memInv ? `<p class="hint warn" data-meminv>${ic('redo')}前回の「${esc(c.payee)}」の番号を入れました。このレシートにも同じ番号があるか確かめてください（なければ消してください）</p>` : ''}
         ${invOk === false ? '<p class="hint warn">番号の読みまちがいがないか確認してください（検査用数字が合いません）</p>' : ''}
         ${c.invoiceNo && /^T\d{13}$/.test(c.invoiceNo) ? `<a class="hint link" href="https://www.invoice-kohyo.nta.go.jp/regno-search/detail?selRegNo=${c.invoiceNo.slice(1)}" target="_blank" rel="noopener">${ic('external')}国税庁の公表サイトで確認</a>` : ''}
       </fieldset>
@@ -307,6 +315,21 @@ export class Editor {
       const g = guessCategory(c.payee, c.memo, S.learned, cats());
       if (g && g !== c.category) { c.category = g; $$('[data-cat]', this.form).forEach((b) => b.classList.toggle('on', b.dataset.cat === g)); }
     }
+    // 前回の同じ支払先から（登録番号など）。内容の候補も支払先に合わせる
+    if (k === 'payee') {
+      const inv0 = c.invoiceNo;
+      const got = fillFromMemory(c, S.expenses, { touched: this.touched, refresh: true });
+      if (got.includes('category')) $$('[data-cat]', this.form).forEach((b) => b.classList.toggle('on', b.dataset.cat === c.category));
+      if (c.invoiceNo !== inv0) { const i = $('[data-f="invoiceNo"]', this.form); if (i) i.value = (c.invoiceNo || '').replace(/^T/, ''); this.memoryNote = true; }
+      this.refreshMemo();
+    }
+    // 前に入れた区間なら、運賃・距離を入れる
+    if (k.startsWith('route.') && c.kind !== 'receipt' && c.route && c.route.from && c.route.to) {
+      const m = routeMemory(S.expenses, c.kind, c.route.from, c.route.to, { exclude: c.id });
+      const put = (f, v) => { c[f] = v; const x = $(`[data-f="${f}"]`, this.form); if (x) { x.value = v; x.classList.add('flash'); setTimeout(() => x.classList.remove('flash'), 1400); } };
+      if (m && c.kind === 'transit' && m.fare != null && c.fare == null && !this.touched.has('fare')) put('fare', m.fare);
+      if (m && c.kind === 'car' && m.km != null && c.km == null && !this.touched.has('km')) put('km', m.km);
+    }
     const calc = $('[data-calc]', this.form); if (calc) { const a = computeAmount(c); calc.textContent = a != null ? yen(a) : '—'; }
     if (['amount', 'date', 'fare', 'km', 'route.round', 'payee'].includes(k)) {
       const dup = findDup({ ...c, amount: computeAmount(c) });
@@ -319,8 +342,13 @@ export class Editor {
     const k = el.dataset.f;
     this.input(el);
     if (k === 'amount' && el.value) { const n = num(el.value); el.value = n != null ? n.toLocaleString('ja-JP') : ''; }
-    if (['route.round', 'people', 'invoiceNo', 'method'].includes(k)) this.render();
+    if (['route.round', 'people', 'invoiceNo', 'method'].includes(k) || (k === 'payee' && this.memoryNote)) { this.memoryNote = false; this.render(); }
   }
+
+  memoList() { const c = this.cur; return memoSuggestions(S.expenses, { payee: c.payee, category: c.category, kind: c.kind, memo: c.memo, id: c.id }, 6); }
+  memoChips(list = this.memoList()) { this.memoSig = list.join('\n'); return list.map((m) => `<button class="chip sm ${m === this.cur.memo ? 'on' : ''}" data-memo="${esc(m)}" tabindex="-1">${esc(m)}</button>`).join(''); }
+  // 候補が変わったときだけ描き直す（押そうとしているボタンを消さない）
+  refreshMemo() { const box = $('[data-memochips]', this.form); if (!box) return; const list = this.memoList(); if (list.join('\n') === this.memoSig) return; box.innerHTML = this.memoChips(list); }
 
   click(ev) {
     const t = ev.target;
@@ -352,7 +380,24 @@ export class Editor {
     const cat = t.closest('[data-cat]');
     if (cat) { this.cur.category = cat.dataset.cat; this.touched.add('category'); this.dirty = true; this.render(); return; }
     const site = t.closest('[data-site]');
-    if (site) { this.cur.site = site.dataset.site; this.dirty = true; this.render(); }
+    if (site) { this.cur.site = site.dataset.site; this.dirty = true; this.render(); return; }
+    const memo = t.closest('[data-memo]');
+    if (memo) {
+      this.cur.memo = memo.dataset.memo; this.touched.add('memo'); this.dirty = true;
+      const i = $('[data-f="memo"]', this.form); if (i) i.value = this.cur.memo;
+      $$('[data-memo]', this.form).forEach((b) => b.classList.toggle('on', b.dataset.memo === this.cur.memo));
+      const pol = $('[data-pol]', this.form); if (pol) pol.innerHTML = this.polHTML();
+      return;
+    }
+    const rt = t.closest('[data-route]');
+    if (rt) {
+      const r = (this.routes || [])[+rt.dataset.route]; const c = this.cur;
+      if (r) {
+        c.route = { from: r.from, to: r.to, round: r.round }; this.touched.add('route'); this.dirty = true;
+        if (c.kind === 'transit') { c.fare = r.fare; if (r.payee && (!c.payee || c.payee === '電車・バス')) c.payee = r.payee; } else { c.km = r.km; if (r.rate != null) c.rate = r.rate; }
+        this.render();
+      }
+    }
   }
 
   key(ev) {
