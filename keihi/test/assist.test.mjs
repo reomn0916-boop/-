@@ -178,7 +178,6 @@ test('問い合わせ: エラーの記録は個人の情報を消して残す', 
   assert.deepEqual(AB.recentErrors().map((e) => [e.m, e.n]), [['同じエラー', 2]]);
   const d = AB.diagnostics({ app: 'pc', counts: { expenses: 12, drafts: 3 }, sync: 'Google ドライブ', backup: NOW - 2 * day, now: NOW });
   assert.match(d, /パソコン版/); assert.match(d, /経費: 12 件（確認待ち 3 件）/); assert.match(d, /2 日前/); assert.match(d, /同じエラー（2 回）/);
-  assert.equal(AB.mailtoHref(d), ''); // 問い合わせ先がないときは、メールのボタンを出さない
   assert.equal(AB.deviceSummary('Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'), 'iPhone（iOS 17）・Safari 17');
   assert.equal(AB.deviceSummary('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0'), 'Windows・Edge 131');
   assert.equal(AB.deviceSummary('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'), 'Android 14・Chrome 131');

@@ -443,7 +443,5 @@ dl.contact dd { margin: 0; overflow-wrap: anywhere; }
 .help.news h3 { font-size: 16px; margin: 14px 0 2px; }
 .help.news h3 small { font-weight: 500; color: var(--sub); font-size: 13px; margin-left: 6px; }
 .help.news li { margin: 6px 0; }
-.help.agree p { line-height: 1.8; }
-.help.agree .btn { width: 100%; margin-top: 12px; }
 textarea.diag { width: 100%; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); }
 a.btn { text-decoration: none; }

@@ -3,7 +3,7 @@ import * as st from '../js/store.js';
 import { usage } from '../js/db.js';
 import { lastBackup, markBackup } from '../js/protect.js';
 import { bankByCode } from '../js/banks.js';
-import { APP_VERSION, CHANGES, provider, rulesInfo, whatsNew, markSeen, watchUpdates, needsAgreement, agree, installErrorLog, diagnostics, mailtoHref } from '../js/about.js';
+import { APP_VERSION, CHANGES, rulesInfo, whatsNew, markSeen, watchUpdates, installErrorLog, diagnostics } from '../js/about.js';
 import { readWithClaude, AI_MODELS, AiError } from '../js/ocr.js';
 import { DEFAULT_CATEGORIES, checkInvoiceNo } from '../js/parse.js';
 import { renderReport, pagesToPdf, toCSV, toJournalCSV, summarize, sortForReport, memoOf, renderStatements, toTrialCSV, toJournalBookCSV } from '../js/report.js';
@@ -953,12 +953,11 @@ function viewSettings() {
       ${FX.settingsExtra()}
       <section class="card" id="set-keys"><h2>キーボード</h2>${shortcutsHTML()}</section>
 
-      <section class="card" id="set-about"><h2>このアプリについて・問い合わせ</h2>
+      <section class="card" id="set-about"><h2>このアプリについて・困ったとき</h2>
         <p><a class="btn" href="../guide/?from=pc">${ic('search')}使い方ガイドを開く（検索できます）</a></p>
         <p>ラク経費 パソコン版 <b>${APP_VERSION}</b> 版　<button class="link sm" data-act="showNews">更新の内容</button>　スマホ版（<a href="../">../</a>）と同じデータを使います（同じブラウザの場合）。インストールすると、エクスプローラーや Finder から画像・PDF を「このアプリで開く」で取り込めます。</p>
         <p class="hint ${rulesInfo().stale ? 'warn' : ''}">税・インボイスのルール（経過措置・2割/3割特例・少額減価償却資産など）: ${rulesInfo().label} 時点${rulesInfo().stale ? '。1 年以上たっています。新しい版があるか確かめてください' : ''}</p>
         ${supportHTML()}
-        <p><a href="../legal/?from=pc#terms">利用規約</a> ・ <a href="../legal/?from=pc#privacy">プライバシーポリシー（データの扱い）</a></p>
         <p class="muted">読み取り結果は必ず確かめてください。電子帳簿保存法への対応は会社の決まりと税理士の指示に従ってください。</p>
       </section>
     </div>
@@ -970,12 +969,9 @@ function diagText() {
   return diagnostics({ app: 'pc', counts: { expenses: ex.filter((e) => e.status !== 'draft').length, drafts: ex.filter((e) => e.status === 'draft').length }, sync: FX.syncLabel(), backup: Math.max(pget('lastBackup', 0), lastBackup()) });
 }
 function supportHTML() {
-  const p = provider();
-  const rows = [['問い合わせ先', p.name], ['メール', p.email], ['電話', p.tel], ['受付', p.hours]].filter(([, v]) => v);
-  const mail = mailtoHref(diagText());
   return `<div class="support">
-    ${rows.length ? `<dl class="contact">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '<p class="hint">わからないことは、このアプリを配った人（会社の総務など）にたずねてください。</p>'}
-    <div class="row-inline">${mail ? `<a class="btn primary" href="${esc(mail)}">${ic('send')}メールで問い合わせる（端末の情報つき）</a>` : ''}<button class="btn" data-act="copyDiag">${ic('copy')}端末の情報をコピー</button></div>
+    <p class="hint">わからないことは、会社の総務などにたずねてください。端末の情報をコピーして一緒に送ると、原因が分かりやすくなります。</p>
+    <div class="row-inline"><button class="btn" data-act="copyDiag">${ic('copy')}端末の情報をコピー</button></div>
     <p class="hint">端末の情報は、アプリの版・端末の種類・件数・最近のエラーです。名前・金額・取引先・口座番号は入りません。</p></div>`;
 }
 let NEWS = [];
@@ -990,15 +986,6 @@ async function showNews() {
     body: list.map((c) => `<h3 class="news-h">${esc(c.v)} 版 <small>${esc(c.date.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1年$2月$3日'))}</small></h3><ul class="news-list">${c.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`).join(''),
     actions: [{ label: 'とじる', value: 'ok', kind: 'primary' }] });
   if (NEWS.length) { markSeen(); NEWS = []; if (P.view === 'home') render(); }
-}
-async function askAgreement() {
-  while (needsAgreement()) {
-    const r = await modal({ title: 'ラク経費を使う前に', width: 520, dismiss: false,
-      body: `<p>使いはじめる前に、<a href="../legal/?from=pc#terms" target="_blank" rel="noopener">利用規約</a>と<a href="../legal/?from=pc#privacy" target="_blank" rel="noopener">プライバシーポリシー（データの扱い）</a>を読んで、同意してください。</p>
-        <ul class="news-list"><li>データはこのパソコンの中（と、選んだときは Google ドライブ）に保存します。提供者のサーバーには送りません</li><li>「AI で読む」を選んだときだけ、レシートの画像を AI に送ります</li></ul>`,
-      actions: [{ label: '同意して使いはじめる', value: 'ok', kind: 'primary' }] });
-    if (r === 'ok') { agree(); toast('ありがとうございます。さっそく使えます', { kind: 'ok' }); }
-  }
 }
 
 function shortcutsHTML() {
@@ -1690,7 +1677,6 @@ async function start() {
     navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});
     watchUpdates(() => toast('新しい版があります。読み込み直すと使えます', { action: { label: '読み込み直す', run: () => location.reload() }, ms: 20000 }));
   }
-  askAgreement();
 }
 installErrorLog();
 start();

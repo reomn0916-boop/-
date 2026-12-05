@@ -1,6 +1,4 @@
-// 版・更新のお知らせ・問い合わせ・規約への同意（画面に依存しない部分）
-// 配布する人は ../../config.js の PROVIDER（問い合わせ先）と TERMS_VERSION（同意を求めるとき）を書く
-import * as CONFIG from '../../config.js';
+// 版・更新のお知らせ・困ったときの端末の情報（画面に依存しない部分）
 
 export const APP_VERSION = '2026.12.1';
 // 税・インボイスなどのルール（少額減価償却資産・インボイスの経過措置・2割/3割特例など）を最後に確かめた日
@@ -18,7 +16,7 @@ export const CHANGES = [
     '［総務に出す］ボタン 1 つで提出できます',
     '振込先は銀行を名前で探せます。ゆうちょ銀行は記号・番号から自動で直します',
     'データが消えないように、バックアップやホーム画面への追加をお知らせします',
-    '利用規約・プライバシーポリシー（ひな形）と問い合わせの画面',
+    '困ったときに、端末の情報（名前や金額は入らない）をコピーして総務に送れます',
     '少額減価償却資産の上限（2026年4月以後の取得は 40万円未満）に合わせました',
   ] },
 ];
@@ -28,14 +26,6 @@ const ls = {
   set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* 容量不足など */ } },
   del: (k) => { try { localStorage.removeItem(k); } catch (_) { /* なし */ } },
 };
-
-// ---- 提供者（問い合わせ先） ----
-export function provider() {
-  const p = CONFIG.PROVIDER || {};
-  const s = (k) => String(p[k] ?? '').trim();
-  return { name: s('name'), email: s('email'), tel: s('tel'), url: s('url'), hours: s('hours'), address: s('address') };
-}
-export const hasProvider = () => { const p = provider(); return !!(p.name || p.email || p.tel || p.url); };
 
 // ---- 版の比べ方（2026.12.1 < 2026.12.2 < 2027.1.1） ----
 export function cmpVersion(a, b) {
@@ -75,13 +65,6 @@ export function rulesInfo(now = Date.now()) {
   const [y, m, d] = RULES_CHECKED.split('-').map(Number);
   return { checked: RULES_CHECKED, label: `${y}年${m}月${d}日`, days, stale: days > RULES_STALE_DAYS };
 }
-
-// ---- 規約への同意（config.js の TERMS_VERSION を書いたときだけ） ----
-const AGREED = 'rakukeihi.agreedTerms';
-export const termsVersion = () => String(CONFIG.TERMS_VERSION || '').trim();
-export const needsAgreement = () => !!termsVersion() && ls.get(AGREED) !== termsVersion();
-export const agree = () => ls.set(AGREED, termsVersion());
-export const agreedVersion = () => ls.get(AGREED) || '';
 
 // ---- 最近のエラー（問い合わせのときに一緒に送れるように。個人の情報は消してから残す） ----
 const ERR = 'rakukeihi.errors';
@@ -133,10 +116,4 @@ export function diagnostics({ app = 'phone', counts = {}, sync = '', backup = 0,
     `税のルールの確認日: ${rulesInfo(now).label}`,
     errs.length ? `最近のエラー:\n${errs.map((e) => `- ${when(e.t)} ${e.m}${e.n > 1 ? `（${e.n} 回）` : ''}${e.w ? ` [${e.w}]` : ''}`).join('\n')}` : '最近のエラー: なし',
   ].join('\n');
-}
-export function mailtoHref(diag, { subject = 'ラク経費の問い合わせ' } = {}) {
-  const p = provider();
-  if (!p.email) return '';
-  const body = `（ここに、困っていること・やろうとしたことを書いてください）\n\n\n---- 端末の情報（名前や金額は入っていません） ----\n${diag}`;
-  return `mailto:${encodeURIComponent(p.email).replace(/%40/g, '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }

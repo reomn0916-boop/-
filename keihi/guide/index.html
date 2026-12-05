@@ -727,24 +727,13 @@ kbd { font: 600 12.5px ui-monospace, monospace; padding: 1px 6px; border-radius:
 <!-- ============================ 困ったとき ============================ -->
 <div class="part" data-part><h2>困ったとき</h2><span class="tag">よくある質問</span></div>
 
-<section class="topic" id="support" data-who="user acct admin" data-k="問い合わせ サポート 連絡先 質問 端末の情報 エラー 規約 利用規約 プライバシー 個人情報 版 バージョン 更新 新しい版 読み込み直す 税のルール">
-  <h3><span class="ico">📨</span>問い合わせ・利用規約・新しい版</h3>
+<section class="topic" id="support" data-who="user acct admin" data-k="困った 問い合わせ 質問 端末の情報 エラー 版 バージョン 更新 新しい版 読み込み直す 税のルール">
+  <h3><span class="ico">📨</span>困ったとき・新しい版</h3>
   <ul>
-    <li><b>問い合わせ</b>: <span class="btnname">設定</span>→「困ったとき・問い合わせ」。問い合わせ先が書いてあれば<span class="btnname">メールで問い合わせる</span>で、<b>端末の情報</b>（アプリの版・端末の種類・件数・最近のエラー）を付けたメールが作れます。名前・金額・取引先・口座番号は入りません。<span class="btnname">端末の情報をコピー</span>して、チャットに貼ることもできます。</li>
-    <li><b>利用規約・プライバシーポリシー</b>: 「このアプリについて」から開けます。データがどこに保存され、いつ外に送られるか（AI で読むとき・Google ドライブ・提出）を表にしています。</li>
+    <li><b>困ったとき</b>: 総務などにたずねるときは、<span class="btnname">設定</span>→「困ったとき」の<span class="btnname">端末の情報をコピー</span>を押して、メールやチャットに貼ってください（アプリの版・端末の種類・件数・最近のエラー。名前・金額・取引先・口座番号は入りません）。</li>
     <li><b>新しい版</b>: 更新されると「新しい版があります」と出るので<span class="btnname">読み込み直す</span>を押します。更新のあとに 1 回だけ、ホームに更新の内容が出ます。</li>
     <li><b>税のルールの確認日</b>: 「このアプリについて」に、税・インボイスのルール（経過措置・2割/3割特例・少額減価償却資産など）を確かめた日が出ます。1 年以上たつと注意が出ます。</li>
   </ul>
-</section>
-
-<section class="topic" id="admin-sell" data-who="admin" data-k="販売 売る 配布 提供者 問い合わせ先 config.js provider 規約 同意 terms_version 利用規約 ひな形 特定商取引法 料金">
-  <h3><span class="ico">🏷️</span>販売・配布するとき（提供する人）</h3>
-  <ol class="steps">
-    <li><b class="t">問い合わせ先を書く</b>リポジトリの <code>config.js</code> の <code>PROVIDER</code> に、会社名・メール・電話・受付時間などを書きます。設定画面の「困ったとき・問い合わせ」と、利用規約のページに自動で出ます。</li>
-    <li><b class="t">利用規約を整える</b><code>keihi/legal/index.html</code> は<b>ひな形</b>です。料金・損害賠償の上限・裁判所などの［　］を書き入れ、<b>弁護士など専門家に確かめてもらってから</b>使ってください。販売のしかたによっては、特定商取引法に基づく表記なども必要です。</li>
-    <li><b class="t">同意を求めるなら</b><code>config.js</code> の <code>TERMS_VERSION</code> に規約の版（例: <code>2026-12-01</code>）を書くと、はじめて開いた人に「同意して使いはじめる」が出ます。規約を変えて版を書き換えると、全員にもう一度出ます。</li>
-    <li><b class="t">税のルールを見直す</b>法令が変わったら、計算を直して <code>keihi/js/about.js</code> の <code>RULES_CHECKED</code>（確かめた日）と、更新の内容（<code>CHANGES</code>）・<code>APP_VERSION</code> を書き換え、<code>sw.js</code> の <code>VERSION</code> を上げます。</li>
-  </ol>
 </section>
 
 <section class="topic" id="faq" data-who="user acct admin" data-k="困った トラブル エラー 質問 faq 動かない できない">

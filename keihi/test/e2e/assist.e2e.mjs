@@ -1,4 +1,4 @@
-// 記入する人を楽にする: 支払先の記憶・候補・確認待ちを順番に・いまの現場・総務に出す・振込先・規約と問い合わせ
+// 記入する人を楽にする: 支払先の記憶・候補・確認待ちを順番に・いまの現場・総務に出す・振込先・困ったとき
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { serve, launch, openPage, text, texts, download } from './lib.mjs';
@@ -145,7 +145,7 @@ test('振込先: 銀行を名前で探す・ゆうちょは記号と番号から
   } finally { await browser.close(); srv.close(); }
 });
 
-test('規約・問い合わせ・新しい版のお知らせ', { timeout: 120000 }, async () => {
+test('困ったとき・新しい版のお知らせ・データを守る', { timeout: 120000 }, async () => {
   const srv = await serve(); const browser = await launch();
   try {
     const P = await openPage(browser, `${srv.base}/keihi/`, { phone: true, ready: '.tabs', setup: (ctx) => ctx.grantPermissions(['clipboard-read', 'clipboard-write']) });
@@ -160,7 +160,7 @@ test('規約・問い合わせ・新しい版のお知らせ', { timeout: 120000
     assert.match(await text(P, '.note.protect'), /ホーム画面に追加/);
     await P.click('.note.protect [data-act="protectLater"]');
     assert.equal(await P.$('.note.protect'), null);
-    // 設定: 版・規約・端末の情報
+    // 設定: 版・端末の情報
     await P.click('.tabs [data-tab="settings"]'); await P.waitForSelector('#aboutApp');
     assert.match(await text(P, '#aboutApp'), /ラク経費 \d{4}\.\d+\.\d+ 版/);
     assert.match(await text(P, '#aboutApp'), /税・インボイスのルール: \d{4}年\d+月\d+日 時点/);
@@ -168,11 +168,7 @@ test('規約・問い合わせ・新しい版のお知らせ', { timeout: 120000
     const diag = await P.evaluate(() => navigator.clipboard.readText());
     assert.match(diag, /スマホ版/); assert.match(diag, /経費: 1 件/);
     assert.doesNotMatch(diag, /コメリ|800|山田/); // 取引先・金額・名前は入らない
-    // 規約のページ（問い合わせ先が未設定なら、書き入れる所が見える）
-    await P.click('#aboutApp a[href^="legal/"]'); await P.waitForSelector('#terms');
-    assert.match(await text(P, '#contact'), /［提供者の名前］/);
-    assert.ok(await P.isVisible('#draftNote'));
-    assert.equal(await P.getAttribute('#back', 'href'), '../#settings');
+    assert.equal(await P.$('a[href*="legal/"]'), null); // 規約のページはない
     assert.deepEqual(P.errors, []);
   } finally { await browser.close(); srv.close(); }
 });

@@ -14,7 +14,7 @@ import { memoSuggestions, guestSuggestions, routeMemory, recentRoutes, requiredF
 import { protection, lastBackup, markBackup, snooze, snoozed, isIOS, isStandalone } from './protect.js';
 import { findBanks, bankByCode, yuchoAccount, toKatakana, YUCHO } from './banks.js';
 import { checkAccount } from './zengin.js';
-import { APP_VERSION, CHANGES, provider, rulesInfo, whatsNew, markSeen, watchUpdates, needsAgreement, agree, installErrorLog, diagnostics, mailtoHref } from './about.js';
+import { APP_VERSION, CHANGES, rulesInfo, whatsNew, markSeen, watchUpdates, installErrorLog, diagnostics } from './about.js';
 import * as sh from './share.js';
 import { policyIssues, deadlineInfo, asPolicy, ruleLines } from './policy.js';
 
@@ -97,11 +97,10 @@ function toast(msg, action = null, ms = 3200) {
 }
 
 let sheetClose = null;
-function openSheet(html, { onClose = null, cls = '', locked = false } = {}) {
+function openSheet(html, { onClose = null, cls = '' } = {}) {
   const sh = $('#sheet');
   sh.className = `sheet ${cls}`;
-  sh.innerHTML = `<div class="sheet-back" ${locked ? '' : 'data-act="sheetClose"'}></div><div class="sheet-card" role="dialog" aria-modal="true">${html}</div>`;
-  if (locked) sh.dataset.locked = '1'; else delete sh.dataset.locked;
+  sh.innerHTML = `<div class="sheet-back" data-act="sheetClose"></div><div class="sheet-card" role="dialog" aria-modal="true">${html}</div>`;
   sh.hidden = false;
   document.body.classList.add('modal');
   paintIcons(sh);
@@ -109,10 +108,9 @@ function openSheet(html, { onClose = null, cls = '', locked = false } = {}) {
   requestAnimationFrame(() => sh.classList.add('open'));
   return $('.sheet-card', sh);
 }
-function closeSheet({ force = false } = {}) {
+function closeSheet() {
   const sh = $('#sheet');
-  if (sh.hidden || (sh.dataset.locked && !force)) return; // 同意の画面などは、ボタンでしか閉じない
-  delete sh.dataset.locked;
+  if (sh.hidden) return;
   const cb = sheetClose; sheetClose = null;
   sh.classList.remove('open');
   sh.hidden = true; sh.innerHTML = '';
@@ -1017,26 +1015,19 @@ function diagText() {
   return diagnostics({ app: 'phone', counts: { expenses: S.expenses.filter((e) => e.status !== 'draft').length, drafts: S.expenses.filter((e) => e.status === 'draft').length }, sync: sh.gd.drive.used ? 'Google ドライブ' : '', backup: lastBackup(), standalone: isStandalone() });
 }
 function aboutBlocks() {
-  const p = provider();
   const r = rulesInfo();
-  const mail = mailtoHref(diagText());
-  const rows = [['問い合わせ先', p.name], ['メール', p.email], ['電話', p.tel], ['受付', p.hours]].filter(([, v]) => v);
   return `
     <section class="block" id="support">
-      <h2>${ic('mail')}困ったとき・問い合わせ</h2>
+      <h2>${ic('mail')}困ったとき</h2>
       <a class="btn guide-link" href="guide/">${ic('search')}使い方ガイド（キーワードで探せます）</a>
-      ${rows.length ? `<dl class="contact">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${k === '電話' ? `<a href="tel:${esc(v.replace(/[^\d+]/g, ''))}">${esc(v)}</a>` : esc(v)}</dd>`).join('')}</dl>` : '<p class="muted">わからないことは、このアプリを配った人（会社の総務など）にたずねてください。</p>'}
-      <div class="stack">
-        ${mail ? `<a class="btn primary" href="${esc(mail)}">${ic('mail')}メールで問い合わせる（端末の情報つき）</a>` : ''}
-        <button class="btn" data-act="copyDiag">${ic('copy')}端末の情報をコピー（問い合わせに貼る）</button>
-      </div>
+      <p class="muted">わからないことは、会社の総務などにたずねてください。下のボタンで端末の情報をコピーして一緒に送ると、原因が分かりやすくなります。</p>
+      <div class="stack"><button class="btn" data-act="copyDiag">${ic('copy')}端末の情報をコピー</button></div>
       <p class="muted">端末の情報は、アプリの版・端末の種類・件数・最近のエラーです。名前・金額・取引先・口座番号は入りません。</p>
     </section>
     <section class="block" id="aboutApp">
       <h2>${ic('info')}このアプリについて</h2>
       <p>ラク経費 <b>${APP_VERSION}</b> 版　<button class="link" data-act="showNews">更新の内容</button></p>
       <p class="muted ${r.stale ? 'warn-text' : ''}">税・インボイスのルール: ${r.label} 時点${r.stale ? '。1 年以上たっています。新しい版があるか、配った人にたずねてください' : ''}</p>
-      <p><a href="legal/?from=app#terms">利用規約</a> ・ <a href="legal/?from=app#privacy">プライバシーポリシー（データの扱い）</a></p>
     </section>`;
 }
 function openNews(list = CHANGES.slice(0, 3)) {
@@ -1053,16 +1044,6 @@ function newsBanner() {
   const c = NEWS[0];
   return `<div class="note banner news">${ic('spark')}<span><b>新しい版（${esc(c.v)}）になりました</b><small>${esc(c.items.slice(0, 2).join('。'))}。ほか</small>
     <span class="row-btns"><button class="chip on" data-act="showNews">くわしく</button><button class="chip" data-act="newsOk">とじる</button></span></span></div>`;
-}
-// 利用規約への同意（config.js の TERMS_VERSION を書いたときだけ）
-function openAgreement() {
-  openSheet(`
-    <div class="ed-head"><span></span><b>ラク経費を使う前に</b><span></span></div>
-    <div class="help agree">
-      <p>使いはじめる前に、<a href="legal/?from=app#terms">利用規約</a>と<a href="legal/?from=app#privacy">プライバシーポリシー（データの扱い）</a>を読んで、同意してください。</p>
-      <ul><li>データはこの端末の中に保存します（提供者のサーバーには送りません）</li><li>「AI で読む」を選んだときだけ、レシートの画像を AI に送ります</li></ul>
-      <button class="btn primary" data-act="agreeTerms">${ic('check')}同意して使いはじめる</button>
-    </div>`, { locked: true });
 }
 
 // ---- Google ドライブ（パソコン版と自動でそろえる） -------------------------------------------
@@ -1131,7 +1112,6 @@ const ACTIONS = {
   },
   showNews: () => openNews(NEWS.length ? NEWS : CHANGES.slice(0, 3)),
   newsOk: () => { markSeen(); NEWS = []; render(); },
-  agreeTerms: () => { agree(); closeSheet({ force: true }); toast('ありがとうございます。さっそく使えます'); },
   bankMode: (b) => { BANK_MODE = b.dataset.v; BANK_OPEN = true; render(); const f = $(BANK_MODE === 'yucho' ? '[data-yc="kigo"]' : '#bankQ'); if (f) f.focus({ preventScroll: true }); },
   sheetClose: () => closeSheet(),
   camera: () => $('#camIn').click(),
@@ -1479,6 +1459,5 @@ async function start() {
     navigator.serviceWorker.register('sw.js').catch(() => {});
     watchUpdates(() => toast('新しい版があります', { label: '読み込み直す', run: () => location.reload() }, 20000));
   }
-  if (needsAgreement()) openAgreement();
 }
 start();
