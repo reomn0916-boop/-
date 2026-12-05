@@ -13,6 +13,8 @@ mkdirSync(join(dist, "vendor"), { recursive: true });
 for (const f of ["firebase-app-compat.js", "firebase-auth-compat.js", "firebase-firestore-compat.js", "firebase-storage-compat.js"])
   copyFileSync(join(here, "node_modules", "firebase", f), join(dist, "vendor", f));
 copyFileSync(join(here, "adapter.js"), join(dist, "adapter.js"));
+copyFileSync(join(here, "node_modules", "exceljs", "dist", "exceljs.min.js"), join(dist, "vendor", "exceljs.min.js"));
+copyFileSync(join(here, "..", "app", "report-book-template.xlsx"), join(dist, "report-book-template.xlsx"));
 if (emulator) writeFileSync(join(dist, "firebase-config.js"),
   'window.FIREBASE_CONFIG={apiKey:"demo-key",authDomain:"demo-anken.firebaseapp.com",projectId:"demo-anken",storageBucket:"demo-anken.appspot.com",appId:"demo"};window.FIREBASE_EMULATOR=true;\n');
 else {

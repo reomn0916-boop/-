@@ -8,6 +8,8 @@
     "deploy": "node build.mjs && firebase deploy"
   },
   "devDependencies": {
+    "@google-cloud/storage": "^7.12.1",
+    "exceljs": "^4.4.0",
     "firebase": "10.12.2",
     "firebase-tools": "13.11.2"
   }
