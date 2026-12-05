@@ -19,6 +19,8 @@
   firebase.initializeApp(CFG);
   const auth = firebase.auth(), fs = firebase.firestore(), st = firebase.storage();
   fs.settings({ ignoreUndefinedProperties: true, merge: true });
+  // 電波が悪いときに長く待たせない（送れなければ端末の「送信待ち」に残して、あとで送る）
+  st.setMaxUploadRetryTime(60 * 1000); st.setMaxOperationRetryTime(60 * 1000);
   if (window.FIREBASE_EMULATOR) {
     auth.useEmulator("http://127.0.0.1:9099", { disableWarnings: true });
     fs.useEmulator("127.0.0.1", 8080);
