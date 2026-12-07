@@ -2531,6 +2531,42 @@
 "target": 5480,
 "src": "live",
 "mode": "bear"
+},
+{
+"date": "2026-12-07",
+"code": "4568",
+"name": "第一三共",
+"setup": "pullback",
+"score": 84.9,
+"entry": 3007,
+"stop": 2755,
+"target": 3511,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-07",
+"code": "7751",
+"name": "キヤノン",
+"setup": "pullback",
+"score": 81.6,
+"entry": 5100,
+"stop": 4898,
+"target": 5505,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-07",
+"code": "5108",
+"name": "ブリヂストン",
+"setup": "pullback",
+"score": 80.0,
+"entry": 4400,
+"stop": 4166,
+"target": 4867,
+"src": "live",
+"mode": "bear"
 }
 ]
 }
