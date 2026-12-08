@@ -241,6 +241,30 @@
 "mode": "loose"
 },
 {
+"date": "2026-12-08",
+"code": "4568",
+"name": "第一三共",
+"setup": "pullback",
+"score": 81.9,
+"entry": 3021,
+"stop": 2814,
+"target": 3436,
+"src": "live",
+"mode": "loose"
+},
+{
+"date": "2026-12-08",
+"code": "4452",
+"name": "花王",
+"setup": "pullback",
+"score": 80.7,
+"entry": 4186,
+"stop": 3985,
+"target": 4588,
+"src": "live",
+"mode": "loose"
+},
+{
 "date": "2026-10-22",
 "code": "6988",
 "name": "日東電工",
@@ -2565,6 +2589,30 @@
 "entry": 4400,
 "stop": 4166,
 "target": 4867,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-08",
+"code": "4568",
+"name": "第一三共",
+"setup": "pullback",
+"score": 81.9,
+"entry": 3021,
+"stop": 2814,
+"target": 3436,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-08",
+"code": "4452",
+"name": "花王",
+"setup": "pullback",
+"score": 80.7,
+"entry": 4186,
+"stop": 3985,
+"target": 4588,
 "src": "live",
 "mode": "bear"
 }
