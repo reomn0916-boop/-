@@ -2615,6 +2615,78 @@
 "target": 4588,
 "src": "live",
 "mode": "bear"
+},
+{
+"date": "2026-12-09",
+"code": "4911",
+"name": "資生堂",
+"setup": "pullback",
+"score": 86.9,
+"entry": 4402,
+"stop": 4080,
+"target": 5045,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-09",
+"code": "4568",
+"name": "第一三共",
+"setup": "pullback",
+"score": 84.8,
+"entry": 3030,
+"stop": 2821,
+"target": 3448,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-09",
+"code": "4578",
+"name": "大塚HD",
+"setup": "pullback",
+"score": 84.0,
+"entry": 13050,
+"stop": 12390,
+"target": 14370,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-09",
+"code": "4901",
+"name": "富士フイルムHD",
+"setup": "pullback",
+"score": 84.0,
+"entry": 3894,
+"stop": 3716,
+"target": 4249,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-09",
+"code": "4452",
+"name": "花王",
+"setup": "pullback",
+"score": 83.7,
+"entry": 4216,
+"stop": 3985,
+"target": 4678,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-09",
+"code": "7751",
+"name": "キヤノン",
+"setup": "pullback",
+"score": 83.1,
+"entry": 5050,
+"stop": 4898,
+"target": 5360,
+"src": "live",
+"mode": "bear"
 }
 ]
 }
