@@ -3011,6 +3011,66 @@
 "target": 2769,
 "src": "live",
 "mode": "bear"
+},
+{
+"date": "2026-12-11",
+"code": "9766",
+"name": "コナミグループ",
+"setup": "pullback",
+"score": 98.3,
+"entry": 31820,
+"stop": 28975,
+"target": 37510,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-11",
+"code": "9202",
+"name": "ANA HD",
+"setup": "pullback",
+"score": 86.5,
+"entry": 3399,
+"stop": 3216,
+"target": 3766,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-11",
+"code": "4452",
+"name": "花王",
+"setup": "pullback",
+"score": 84.0,
+"entry": 4151,
+"stop": 3985,
+"target": 4484,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-11",
+"code": "4507",
+"name": "塩野義製薬",
+"setup": "pullback",
+"score": 82.8,
+"entry": 3344,
+"stop": 3198,
+"target": 3637,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-11",
+"code": "7733",
+"name": "オリンパス",
+"setup": "pullback",
+"score": 78.0,
+"entry": 1960,
+"stop": 1922,
+"target": 2038,
+"src": "live",
+"mode": "bear"
 }
 ]
 }
