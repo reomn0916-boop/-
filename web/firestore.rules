@@ -2,7 +2,7 @@ rules_version = '2';
 // 案件ボード：データのアクセス権
 //   owner（オーナー）/ admin（編集者）: すべて読み書き。メンバーの役割を変えられる
 //   staff（社員）: 設定と朝の報告の書き換え以外は読み書き
-//   partner（協力会社）: 現場・手配・材料・日報・記録を読める。日報・記録・自分のレシートを書ける
+//   partner（協力会社）: 現場・工程表・手配・材料・日報・記録を読める。日報・記録・自分のレシートを書ける
 //   pending（承認待ち）: 自分の登録情報だけ
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -53,6 +53,7 @@ service cloud.firestore {
     match /assign/{id}    { allow read: if isMember(); allow write: if isStaff(); }
     match /crews/{id}     { allow read: if isMember(); allow write: if isStaff(); }
     match /materials/{id} { allow read: if isMember(); allow write: if isStaff(); }
+    match /schedules/{id} { allow read: if isMember(); allow write: if isStaff(); }   // 工程表
 
     match /receipts/{id} {
       allow read: if isStaff() || (isPartner() && resource.data.createdBy == request.auth.uid);
