@@ -1,6 +1,6 @@
 // 現場原価のオフライン用キャッシュ。画面のファイルを変えたら VERSION を上げる
-const VERSION = 'genka-v1';
-const FILES = ['./', './index.html', './app.css', './app.js', './calc.js', './manifest.webmanifest', './icon.svg'];
+const VERSION = 'genka-v2';
+const FILES = ['./', './index.html', './app.css', './app.js', './calc.js', './link.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

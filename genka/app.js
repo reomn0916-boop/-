@@ -1,5 +1,6 @@
 // 現場原価：画面
 import * as C from './calc.js';
+import * as L from './link.js';
 
 const KEY = 'genka-v1';
 const $ = (s, el = document) => el.querySelector(s);
@@ -75,6 +76,7 @@ function form(title, fields, values = {}, opt = {}) {
       if (d.type === 'select') inp = `<select name="${d.k}">${d.opts.map((o) => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
       else if (d.type === 'textarea') inp = `<textarea name="${d.k}" rows="3">${esc(v)}</textarea>`;
       else if (d.type === 'calc') return `<div class="calc" data-calc></div>`;
+      else if (d.type === 'note') return `<p class="small muted wide" style="grid-column:1/-1;margin:0">${d.html}</p>`;
       else {
         let listAttr = '';
         if (d.list && d.list.length) { const id = `dl-${d.k}`; lists.push(`<datalist id="${id}">${d.list.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>`); listAttr = `list="${id}"`; }
@@ -288,9 +290,9 @@ function renderCost(s) {
         <button class="btn primary" data-act="addCost">＋ 原価（請求・支払・レシート）</button>
         <button class="btn" data-act="addLabor">＋ 人工（自社の作業員）</button>
         <span class="sp"></span>
-        <button class="btn sm" data-act="impCost">CSV 読込</button><button class="btn sm" data-act="expCost">CSV 書出</button>
+        <button class="btn sm" data-act="impBoard">案件ボードから</button><button class="btn sm" data-act="impCost">CSV 読込</button><button class="btn sm" data-act="expCost">CSV 書出</button>
       </div>
-      <p class="small muted" style="margin:8px 0 0">金額は税抜で入れます。工種は実行予算と同じ名前にすると予実対比に並びます。</p>
+      <p class="small muted" style="margin:8px 0 0">金額は税抜で入れます。工種は実行予算と同じ名前にすると予実対比に並びます。${s.link ? `<br>案件ボードの「${esc(s.link.name)}」とつながっています（最後の取り込み ${esc(String(s.link.at || '').slice(0, 10))}）。` : ''}</p>
     </div>
     <div class="card">
       <h2>原価の一覧<span class="sp"></span><span class="small muted">${shown.length} 件　合計 ${C.fmt(tot)} 円</span></h2>
@@ -298,10 +300,10 @@ function renderCost(s) {
         <select class="sel" data-f="costMonth"><option value="">すべての月</option>${months.map((m) => `<option ${m === ui.costMonth ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>
         <select class="sel" data-f="costKousyu"><option value="">すべての工種</option>${ks.map((k) => `<option ${k === ui.costKousyu ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
       </div>
-      ${shown.length ? `<div class="clist">${shown.map((c) => `<div class="ci" data-cline="${c.id}"><div class="ci-l"><div>${esc(c.name || c.himoku)}${c.vendor ? `<span class="muted">・${esc(c.vendor)}</span>` : ''}</div>
+      ${shown.length ? `<div class="clist">${shown.map((c) => `<div class="ci" data-cline="${c.id}"><div class="ci-l"><div>${c.src ? '<span class="tag">ボード</span> ' : ''}${esc(c.name || c.himoku)}${c.vendor ? `<span class="muted">・${esc(c.vendor)}</span>` : ''}</div>
           <div class="small muted">${esc(c.date)}　${esc(c.kousyu)}／${esc(c.himoku)}${c.qty ? `　${Number(c.qty).toLocaleString('ja-JP')}${esc(c.unit || '')}×${C.fmt(c.price)}` : ''}</div></div><div class="num">${C.fmt(C.lineAmount(c))}</div></div>`).join('')}</div>
         <div class="tw wide"><table><tr><th>日付</th><th>工種</th><th>費目</th><th>支払先</th><th>内容</th><th class="num">数量</th><th class="num">単価</th><th class="num">金額</th></tr>
-        ${shown.map((c) => `<tr class="click" data-cline="${c.id}"><td class="small">${esc(c.date)}</td><td>${esc(c.kousyu)}</td><td class="small muted">${esc(c.himoku)}</td><td>${esc(c.vendor)}</td><td>${esc(c.name)}</td>
+        ${shown.map((c) => `<tr class="click" data-cline="${c.id}"><td class="small">${esc(c.date)}</td><td>${esc(c.kousyu)}</td><td class="small muted">${esc(c.himoku)}</td><td>${esc(c.vendor)}</td><td>${c.src ? '<span class="tag" title="案件ボードから取り込んだ行">ボード</span> ' : ''}${esc(c.name)}</td>
           <td class="num small">${c.qty === '' || c.qty == null ? '' : `${Number(c.qty).toLocaleString('ja-JP')}${esc(c.unit || '')}`}</td><td class="num small">${c.price === '' || c.price == null ? '' : C.fmt(c.price)}</td><td class="num">${C.fmt(C.lineAmount(c))}</td></tr>`).join('')}
         </table></div>` : '<p class="muted">まだ原価がありません。</p>'}
     </div>`;
@@ -397,7 +399,7 @@ const ACTS = {
     const s = cur();
     const v = await form('この現場を複製（実行予算だけ写します）', [{ k: 'name', lb: '新しい工事名', req: true, wide: true }], { name: `${s.name}（写し）` }, { ok: '複製する' });
     if (!v) return;
-    const n = { ...JSON.parse(JSON.stringify(s)), id: uid(), name: v.name, costs: [], progress: [], forecast: {}, status: '見積中' };
+    const n = { ...JSON.parse(JSON.stringify(s)), id: uid(), name: v.name, costs: [], progress: [], forecast: {}, status: '見積中', link: null };
     n.budget.forEach((l) => { l.id = uid(); });
     db.sites.unshift(n); save(); go(`#/s/${n.id}/budget`); toast('複製しました');
   },
@@ -426,7 +428,7 @@ const ACTS = {
   async addCost(id, labor) {
     const s = cur(); const c = id && s.costs.find((x) => x.id === id);
     const def = labor ? { himoku: '労務費', unit: '人', name: '人工', price: db.settings.laborPrice || '' } : { kousyu: ui.costKousyu || '', himoku: '材料費' };
-    const v = await form(c ? '原価を直す' : labor ? '人工を入れる' : '原価を入れる', COST_FIELDS(s), c || def, { del: !!c, ok: c ? '保存' : '入れる' });
+    const v = await form(c ? (c.src ? '原価を直す（案件ボードから取り込んだ行：金額・日付は次の取り込みで上書き、工種・費目・備考は残ります）' : '原価を直す') : labor ? '人工を入れる' : '原価を入れる', COST_FIELDS(s), c || def, { del: !!c, ok: c ? '保存' : '入れる' });
     if (!v) return;
     if (v.__del) s.costs = s.costs.filter((x) => x !== c);
     else {
@@ -440,6 +442,7 @@ const ACTS = {
   addLabor() { return ACTS.addCost(null, true); },
   async impBudget() { await importCSV('budget'); },
   async impCost() { await importCSV('costs'); },
+  impBoard() { return importBoard(cur()); },
   expBudget() {
     const s = cur();
     download(`実行予算_${s.name}.csv`, C.toCSV([C.BUDGET_COLS, ...s.budget.map((l) => [l.kousyu, l.himoku, l.name, l.spec, l.qty, l.unit, l.price, C.lineAmount(l), l.note])]));
@@ -471,6 +474,57 @@ async function importCSV(kind) {
   const items = rows.map((r) => ({ id: uid(), himoku: '経費', ...r, himoku: r.himoku || C.guessHimoku(r.name) }));
   s[kind] = v.mode === '消して入れ替える' ? items : [...(s[kind] || []), ...items];
   rerender(); toast(`${rows.length} 行を取り込みました`);
+}
+
+/* ---------- 案件ボードから取り込む ---------- */
+async function importBoard(target) {
+  const f = await pickFile('.json,application/json');
+  if (!f) return;
+  let p;
+  try { p = L.readPayload(await f.text()); } catch (e) { return toast(e.message); }
+  const src = p.site;
+  let s = target, isNew = false;
+  if (s) {
+    if (s.link && s.link.srcId !== src.srcId && !(await confirmBox(`この現場は案件ボードの「${s.link.name}」とつながっています。「${src.name || src.title}」につなぎ直しますか（前に取り込んだ行は消えます）`, 'つなぎ直す'))) return;
+  } else {
+    s = db.sites.find((x) => x.link && x.link.srcId === src.srcId);
+    if (!s) {
+      const it = await menu(`「${src.name || src.title}」をどの現場に入れますか`, [{ lb: '＋ 新しい現場として作る', s: null }, ...db.sites.map((x) => ({ lb: x.name || '（名前なし）', s: x }))]);
+      if (!it) return;
+      s = it.s;
+      if (!s) {
+        s = { id: uid(), name: src.title || src.name || '案件ボードの現場', client: '', contract: 0, status: '施工中', start: src.start || '', end: src.end || '', person: '',
+          memo: `案件ボードの「${src.name || src.title}」から作りました。${src.budget ? `案件ボードの予算：${C.fmt(src.budget)} 円` : ''}`, budget: [], costs: [], forecast: {}, progress: [] };
+        isNew = true;
+      }
+    }
+  }
+  const prev = s.link && s.link.srcId === src.srcId ? s.link : {};
+  const opt = await form(`案件ボードから取り込む：${src.name || src.title}`, [
+    { type: 'note', html: `経費 ${p.receipts.length} 件・日報 ${p.dailies.length} 日分があります。経費は税抜に直して入れます（税額がない伝票は 10% で計算）。` },
+    { k: 'kousyu', lb: '新しく入る行の工種（あとで直せます）', list: kousyuList(s), def: prev.kousyu || '未振分', req: true },
+    { k: 'laborPrice', lb: '自社の人工の単価（円・空欄なら入れない）', type: 'money', def: prev.laborPrice ?? db.settings.laborPrice ?? '' },
+    { k: 'partnerPrice', lb: '協力業者の人工の単価（円・空欄なら入れない）', type: 'money', def: prev.partnerPrice ?? '' },
+    { type: 'note', html: '協力業者の請求書を経費で入れている場合は、協力業者の人工は空欄にしてください（二重になります）。' },
+  ], {}, { ok: '次へ' });
+  if (!opt) return;
+  const lp = C.num(opt.laborPrice), pp = C.num(opt.partnerPrice);
+  const pl = L.plan(s, L.toCostRows(p, { laborPrice: lp, partnerPrice: pp }));
+  if (!pl.add.length && !pl.update.length && !pl.remove.length) {
+    s.link = { srcId: src.srcId, name: src.name || src.title, at: new Date().toISOString(), kousyu: opt.kousyu, laborPrice: lp, partnerPrice: pp };
+    if (isNew) db.sites.unshift(s);
+    save(); go(`#/s/${s.id}/cost`); return toast(`変わったところはありません（${pl.same} 件は取り込み済み）`);
+  }
+  const ok = await form('取り込みの確認', [{ type: 'note', html:
+    `「${esc(s.name)}」の原価に<br>追加 <b>${pl.add.length}</b> 件・更新 <b>${pl.update.length}</b> 件・削除 <b>${pl.remove.length}</b> 件（案件ボードで消えた伝票・日報）<br>` +
+    `原価が <b>${pl.delta >= 0 ? '+' : ''}${C.fmt(pl.delta)}</b> 円変わります。${pl.same ? `<br>${pl.same} 件は取り込み済みで変わりません。` : ''}` }], {}, { ok: '取り込む' });
+  if (!ok) return;
+  L.apply(s, pl, opt.kousyu, uid);
+  s.link = { srcId: src.srcId, name: src.name || src.title, at: new Date().toISOString(), kousyu: opt.kousyu, laborPrice: lp, partnerPrice: pp };
+  if (lp) db.settings.laborPrice = lp;
+  if (isNew) db.sites.unshift(s);
+  save(); go(`#/s/${s.id}/cost`);
+  toast(`取り込みました（追加 ${pl.add.length}・更新 ${pl.update.length}・削除 ${pl.remove.length}）`);
 }
 
 document.addEventListener('click', (e) => {
@@ -507,6 +561,7 @@ $('#btnMenu').onclick = async () => {
   const it = await menu('メニュー', [
     { lb: '＋ 現場を追加', f: addSite },
     '-',
+    { lb: '案件ボードから取り込む', f: () => importBoard(null) },
     { lb: '全データを保存（バックアップ）', f: () => { download(`現場原価_バックアップ_${today()}.json`, JSON.stringify(db, null, 1), 'application/json'); } },
     { lb: 'バックアップから戻す', f: restore },
     { lb: 'サンプルの現場を入れる', f: ACTS.sample },

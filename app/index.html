@@ -1877,8 +1877,20 @@ async function patchDoc(path, data){
 }
 async function saveFile(filename, data){
   if (!S.downloads){ toast("この表示ではファイルを保存できません"); return; }
-  try { await S.downloads.save({filename, data}); }
-  catch(e){ if (e && e.code !== "declined") toast("ファイルを保存できませんでした"); }
+  try { await S.downloads.save({filename, data}); return true; }
+  catch(e){ if (e && e.code !== "declined") toast("ファイルを保存できませんでした"); return false; }
+}
+/* 現場原価（genka/）へ渡すファイル：この案件の経費と日報の人工。現場原価の「案件ボードから取り込む」で読む */
+async function genkaExport(t){
+  const num = v => (v === null || v === undefined || v === "") ? null : Number(v);
+  const receipts = [...S.receipts.values()].filter(r => r.taskId === t.id).map(r => ({id:r.id, date:r.date||"", kind:r.kind||"", vendor:r.vendor||"", items:r.items||"",
+    category:r.category||"", total:Number(r.total)||0, tax10:num(r.tax10), tax8:num(r.tax8), status:r.status||"", memo:r.memo||""}));
+  const dailies = dailiesOf(t.id).map(d => ({id:d.id, date:d.date||"",
+    self:(d.self||[]).map(x => ({name:x.name||"", count:Number(x.count)||0})),
+    partners:(d.partners||[]).map(x => ({company:x.company||"", trade:x.trade||"", count:Number(x.count)||0}))}));
+  const data = {format:"genka-link", version:1, exportedAt:new Date().toISOString(),
+    site:{srcId:t.id, name:taskLabel(t), title:t.title||"", project:t.project||"", start:t.start||"", end:t.due||"", budget:t.budget ?? null}, receipts, dailies};
+  if (await saveFile("現場原価_" + (t.title||"案件") + "_" + todayYmd() + ".json", JSON.stringify(data, null, 1))) toast("経費 " + receipts.length + " 件・日報 " + dailies.length + " 日分を書き出しました。現場原価の「案件ボードから取り込む」で読み込みます");
 }
 async function createRequest(data){
   const now = new Date().toISOString(), ref = db.collection("requests").doc();
@@ -2225,6 +2237,7 @@ function extraSection(t, ro){
       h("button",{class:"btn",type:"button",onclick(){ S.hkTask = t.id; closeTask(); goTo("#houkoku"); }},"現場報告ブック"),
       h("button",{class:"btn",type:"button",onclick(){ S.npTask = t.id; S.npPicked = true; S.npDate = todayYmd(); closeTask(); goTo("#nippo"); }},"日報（"+[...S.dailies.values()].filter(d => d.taskId === t.id).length+"件）"),
       h("button",{class:"btn",type:"button",onclick(){ S.mtTask = t.id; closeTask(); location.hash = "#zairyo"; route(); }},"材料の発注管理を開く"),
+      S.downloads && !S.limited ? h("button",{class:"btn",type:"button",title:"この案件の経費と日報の人工を、現場原価アプリへ渡すファイルにします",onclick(){ genkaExport(t); }},"現場原価へ書き出す") : null,
       S.downloads && photoCount ? h("button",{class:"btn",type:"button",onclick(){ exportAlbum(t, this); }},"写真帳を書き出す（"+photoCount+"枚）") : null,
       t.karte ? h("button",{class:"btn",type:"button",onclick(){ showModal("工事カルテ："+(t.title||""), t.karte, "工事カルテ_"+(t.title||"案件")+".md"); }},"工事カルテを見る") : null,
       !ro && S.sample ? h("button",{class:"btn ai",type:"button",onclick(){ makeKarte(t, this); }}, t.karte ? "カルテを作り直す" : "工事カルテを作る") : null));
