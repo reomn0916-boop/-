@@ -387,6 +387,45 @@ table.np-rows{min-width:460px}
   input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea{font-size:16px !important}
 }
 
+/* ---------- 工程カレンダー・棒グラフ ---------- */
+.cp-box{height:auto;max-height:92vh;width:min(460px,100%)}
+.cp-body{padding:12px 16px 16px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+.cp-nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cp-nav strong{font-family:var(--f-head);font-size:16px}
+.cp-nav .btn{min-width:44px;justify-content:center;font-size:18px}
+.cp-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.cp-dow{text-align:center;font-size:12px;color:var(--muted);padding:2px 0}
+.cp-dow.sun,.cp-day.sun .n{color:var(--danger)}
+.cp-dow.sat,.cp-day.sat .n{color:var(--s-doing)}
+.cp-day{position:relative;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;min-height:48px;padding:3px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0}
+.cp-day .n{font-family:var(--f-mono);font-size:14px;line-height:1.3}
+.cp-day .o{font-size:9.5px;line-height:1.2;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cp-day.out{opacity:.45}
+.cp-day.work{border-bottom:3px solid var(--s-todo)}
+.cp-day.on{background:color-mix(in srgb,var(--accent) 22%,var(--surface));border-color:var(--accent)}
+.cp-day.edge{background:var(--accent);border-color:var(--accent)}
+.cp-day.edge .n,.cp-day.edge .o{color:var(--accent-ink) !important}
+.cp-day.today{box-shadow:inset 0 0 0 2px var(--danger)}
+.cp-sum{font-size:14px;font-weight:500;text-align:center;padding:6px;background:var(--bg);border-radius:8px}
+.cp-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+.cp-legend span{display:inline-flex;align-items:center;gap:4px}
+.lg{display:inline-block;width:14px;height:8px;border-radius:2px}
+.lg.on{background:var(--accent)} .lg.work{background:color-mix(in srgb,var(--s-todo) 45%,var(--surface))} .lg.o{background:var(--sunken);border:1px solid var(--line)}
+.lg.act{background:var(--s-doing)} .lg.late{background:var(--danger)} .lg.today{width:2px;height:12px;background:var(--danger)}
+.gantt{margin-top:12px;display:flex;flex-direction:column;gap:4px}
+.g-row{display:grid;grid-template-columns:minmax(70px,120px) minmax(0,1fr) 64px;gap:8px;align-items:center}
+.g-name{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g-track{position:relative;height:22px;background:var(--bg);border-radius:4px;border:0;padding:0;width:100%;display:block}
+.g-click{cursor:pointer}
+.g-click:hover{box-shadow:inset 0 0 0 1px var(--accent)}
+.g-head .g-track{background:transparent;height:16px}
+.g-tick{position:absolute;top:0;font-size:10.5px;color:var(--muted);transform:translateX(-2px);white-space:nowrap;border-left:1px solid var(--line);padding-left:3px}
+.g-plan{position:absolute;top:3px;height:16px;border-radius:3px;background:color-mix(in srgb,var(--s-todo) 45%,var(--surface))}
+.g-act{position:absolute;top:8px;height:6px;border-radius:3px;background:var(--s-doing)}
+.g-act.late{background:var(--danger)}
+.g-today{position:absolute;top:0;bottom:0;width:2px;background:var(--danger)}
+@media (max-width:560px){.g-row{grid-template-columns:72px minmax(0,1fr) 52px;gap:6px}}
+
 /* ---------- drawer ---------- */
 .scrim{position:fixed;inset:0;background:rgba(10,14,12,.38);z-index:40}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:min(540px,100%);z-index:41;background:var(--surface);box-shadow:-8px 0 30px rgba(0,0,0,.18);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-right:env(safe-area-inset-right,0px)}
@@ -614,6 +653,7 @@ table.np-rows{min-width:460px}
 <div class="scrim" id="scrim" hidden></div>
 <aside class="drawer" id="drawer" hidden aria-label="カード詳細"></aside>
 <div class="modal-wrap" id="modal" hidden></div>
+<div class="modal-wrap" id="calPick" hidden></div>
 <div class="lightbox" id="lightbox" hidden><img id="lbImg" alt=""></div>
 <div class="toast" id="toast" hidden role="status"></div>
 
@@ -2896,6 +2936,105 @@ function npCsv(){
   saveFile("日報_" + ((t && (t.project || t.title)) || "現場") + ".csv", csvOf(head, rows));
 }
 
+/* ---------- 工程をカレンダーで選ぶ ---------- */
+// 工種ごとに、開始日→終了日の順にカレンダーをタップして期間を決める。予定と実績を切り替えられる。
+function hkCalOpen(r, mode){
+  const m = mode || "plan", a = m === "plan" ? r.ps : r.as, b = m === "plan" ? r.pe : r.ae;
+  const base = parseYmd(a || b || todayYmd());
+  S.calPick = {r, mode:m, a:a || "", b:b || "", month:new Date(base.getFullYear(), base.getMonth(), 1)};
+  hkCalDraw();
+}
+function hkCalClose(){ S.calPick = null; $("calPick").hidden = true; $("calPick").replaceChildren(); }
+function hkCalDraw(){
+  const P = S.calPick, box = $("calPick"); if (!P) return;
+  const r = P.r, t = S.tasks.get(S.hkTask), today = todayYmd(), m = P.month;
+  const lo = P.a && P.b ? (P.a < P.b ? P.a : P.b) : P.a, hi = P.a && P.b ? (P.a < P.b ? P.b : P.a) : "";
+  const start = new Date(m); start.setDate(1 - m.getDay());
+  const weeks = Math.ceil((m.getDay() + new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate()) / 7);
+  // ほかの工種の予定期間も薄く見せて、重なりが分かるようにする
+  const others = (S.bk ? S.bk.schedule : []).filter(x => x !== r && x.ps && x.pe);
+  const cells = [];
+  for (let i = 0; i < weeks * 7; i++){
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const key = ymd(d), inRange = lo && (hi ? key >= lo && key <= hi : key === lo);
+    const other = others.filter(x => key >= x.ps && key <= x.pe).map(x => x.name).filter(Boolean);
+    const inWork = t && t.start && t.due && key >= t.start && key <= t.due;
+    cells.push(h("button",{type:"button",class:"cp-day" + (d.getMonth() !== m.getMonth() ? " out" : "") + (inRange ? " on" : "") + (key === lo || key === hi ? " edge" : "") + (key === today ? " today" : "") + (d.getDay() === 0 ? " sun" : d.getDay() === 6 ? " sat" : "") + (inWork ? " work" : ""),
+      "aria-label":fmtDay(key) + (other.length ? "（" + other.join("・") + "）" : ""),"aria-pressed":String(!!inRange),onclick(){
+        if (!P.a || (P.a && P.b)){ P.a = key; P.b = ""; }        // 1回目のタップ＝開始日
+        else if (key === P.a){ P.b = key; }                        // 同じ日をもう一度＝1日だけ
+        else { P.b = key; if (P.b < P.a){ const x = P.a; P.a = P.b; P.b = x; } }  // 2回目のタップ＝終了日（前の日を押したら入れ替え）
+        hkCalDraw();
+      }},
+      h("span",{class:"n",text:String(d.getDate())}),
+      other.length ? h("span",{class:"o",text:other[0] + (other.length > 1 ? "+" + (other.length - 1) : "")}) : null));
+  }
+  const days = lo && hi ? daysBetween(lo, hi) + 1 : lo ? 1 : 0;
+  const sel = P.mode === "plan" ? "予定" : "実績";
+  const tab = (mode, label) => h("button",{type:"button",class:"pchip sm","aria-pressed":String(P.mode === mode),onclick(){
+    if (P.mode === mode) return;
+    P.mode = mode; P.a = (mode === "plan" ? r.ps : r.as) || ""; P.b = (mode === "plan" ? r.pe : r.ae) || ""; hkCalDraw();
+  }}, label);
+  const decide = () => {
+    if (!lo){ toast("開始日をタップしてください"); return; }
+    if (P.mode === "plan"){ if (!hi){ toast("終了日もタップしてください（1日だけなら同じ日をもう一度）"); return; } r.ps = lo; r.pe = hi; }
+    else { r.as = lo; r.ae = hi || r.ae || ""; if (hi && (hkPct(r.prog) || 0) < 100) r.prog = 100; }
+    hkCalClose(); hkDirty(); hkRerender();
+    toast((r.name || "工種") + "の" + sel + "を " + fmtDay(lo) + (hi && hi !== lo ? " 〜 " + fmtDay(hi) : "") + " にしました");
+  };
+  box.replaceChildren(h("div",{class:"modal-box cp-box",role:"dialog","aria-label":(r.name || "工種") + "の" + sel + "をカレンダーで選ぶ"},
+    h("div",{class:"d-head"}, h("span",{class:"crumb",style:"font-weight:700;color:var(--ink);font-size:14px",text:(r.name || "（工種名なし）") + " の期間"}),
+      h("button",{class:"btn ghost",type:"button",onclick:hkCalClose},"閉じる ✕")),
+    h("div",{class:"cp-body"},
+      h("div",{class:"chipbar"}, tab("plan","予定"), tab("actual","実績")),
+      h("p",{class:"ai-note",style:"margin:0",text: P.mode === "plan" ? "開始日をタップ → 終了日をタップ。1日だけなら同じ日を2回。" : "実績の開始日をタップ。終わっていれば終了日もタップ（終了日を入れると実績100%になります）。"}),
+      h("div",{class:"cp-nav"},
+        h("button",{class:"btn",type:"button","aria-label":"前の月",onclick(){ P.month = new Date(m.getFullYear(), m.getMonth() - 1, 1); hkCalDraw(); }},"‹"),
+        h("strong",{text:m.getFullYear() + "年 " + (m.getMonth() + 1) + "月"}),
+        h("button",{class:"btn",type:"button","aria-label":"次の月",onclick(){ P.month = new Date(m.getFullYear(), m.getMonth() + 1, 1); hkCalDraw(); }},"›")),
+      h("div",{class:"cp-grid"}, WD.map((w, i) => h("span",{class:"cp-dow" + (i === 0 ? " sun" : i === 6 ? " sat" : ""),text:w})), cells),
+      h("div",{class:"cp-legend"}, h("span",null, h("i",{class:"lg on"}), sel), h("span",null, h("i",{class:"lg work"}), "工期"), others.length ? h("span",null, h("i",{class:"lg o"}), "ほかの工種") : null),
+      h("div",{class:"cp-sum",text: lo ? sel + "：" + fmtDay(lo) + (hi && hi !== lo ? " 〜 " + fmtDay(hi) : hi ? "（1日）" : P.mode === "plan" ? " 〜 （終了日をタップ）" : " 〜 （作業中）") + (days > 1 ? "　" + days + "日間" : "") : "開始日をタップしてください"}),
+      h("div",{style:"display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"},
+        t && t.start && t.due && P.mode === "plan" ? h("button",{class:"btn ghost",type:"button",style:"margin-right:auto",onclick(){ P.a = t.start; P.b = t.due; P.month = new Date(parseYmd(t.start).getFullYear(), parseYmd(t.start).getMonth(), 1); hkCalDraw(); }},"工期全体にする") : null,
+        h("button",{class:"btn",type:"button",onclick(){ P.a = ""; P.b = ""; hkCalDraw(); }},"選び直す"),
+        h("button",{class:"btn primary",type:"button",onclick:decide},"決定")))));
+  box.hidden = false;
+}
+/* 工程の棒グラフ（予定＝薄い帯、実績＝濃い帯、赤線＝今日）。帯をタップするとカレンダーが開く */
+function hkGantt(sched, ro){
+  const rows = sched.filter(r => r.name && (r.ps || r.pe || r.as));
+  if (!rows.length) return null;
+  const t = S.tasks.get(S.hkTask), today = todayYmd();
+  const ds = [];
+  for (const r of rows) for (const k of ["ps","pe","as","ae"]) if (r[k]) ds.push(r[k]);
+  if (t && t.start) ds.push(t.start); if (t && t.due) ds.push(t.due);
+  ds.sort();
+  const from = ds[0], to = ds[ds.length - 1] > today || !rows.some(r => r.as && !r.ae) ? ds[ds.length - 1] : today;
+  const total = daysBetween(from, to) + 1;
+  if (total < 1) return null;
+  const pos = d => Math.max(0, Math.min(100, daysBetween(from, d) / total * 100));
+  const span = (a, b) => ({left: pos(a), width: Math.max(100 / total, (daysBetween(a, b) + 1) / total * 100)});
+  const ticks = []; const f = parseYmd(from), cur = new Date(f.getFullYear(), f.getMonth(), 1);
+  while (ymd(cur) <= to){ if (ymd(cur) >= from) ticks.push(ymd(cur)); cur.setMonth(cur.getMonth() + 1); }
+  const todayIn = today >= from && today <= to;
+  return h("div",{class:"gantt",role:"img","aria-label":"工程の棒グラフ"},
+    h("div",{class:"g-row g-head"}, h("span",{class:"g-name"}),
+      h("div",{class:"g-track"}, ticks.map(d => h("span",{class:"g-tick",style:"left:" + pos(d) + "%",text:(parseYmd(d).getMonth() + 1) + "月"})))),
+    rows.map(r => {
+      const j = hkJudge(r), pl = r.ps && r.pe ? span(r.ps, r.pe) : null;
+      const acEnd = r.ae || (r.as ? (today < r.as ? r.as : today) : null), ac = r.as ? span(r.as, acEnd) : null;
+      return h("div",{class:"g-row"},
+        h("span",{class:"g-name",text:r.name}),
+        h("button",{type:"button",class:"g-track g-click",disabled:ro,"aria-label":r.name + "の期間をカレンダーで選ぶ",title:(r.ps ? "予定 " + fmtDay(r.ps) + "〜" + (r.pe ? fmtDay(r.pe) : "") : "予定なし") + (r.as ? "／実績 " + fmtDay(r.as) + "〜" + (r.ae ? fmtDay(r.ae) : "作業中") : ""),onclick(){ hkCalOpen(r, "plan"); }},
+          pl ? h("i",{class:"g-plan",style:"left:" + pl.left + "%;width:" + pl.width + "%"}) : null,
+          ac ? h("i",{class:"g-act" + (j === "遅れ" ? " late" : ""),style:"left:" + ac.left + "%;width:" + ac.width + "%"}) : null,
+          todayIn ? h("i",{class:"g-today",style:"left:" + pos(today) + "%"}) : null),
+        h("span",{class:"g-j"}, judgeEl(j)));
+    }),
+    h("div",{class:"cp-legend",style:"margin-top:6px"}, h("span",null, h("i",{class:"lg work"}), "予定"), h("span",null, h("i",{class:"lg act"}), "実績"), h("span",null, h("i",{class:"lg late"}), "遅れ"), todayIn ? h("span",null, h("i",{class:"lg today"}), "今日") : null));
+}
+
 /* ---------- 現場報告ブック（Excel 書き出し） ---------- */
 const HK_TEMPLATE = "report-book-template.xlsx";
 async function hkTemplate(){  // Firebase 版は .xlsx をそのまま、Claude 版は base64 のテキストから読む
@@ -3051,9 +3190,10 @@ function hkForm(ro, exists){
         area("issue","課題・相談事項",""),
         area("ask","上に判断してほしいこと","例：残土処分先の変更（約12万円増）を12/3までに判断ください。"))),
     h("div",{class:"np-sec"}, h("h3",null,"工程進捗", h("span",{class:"n",text:"工種は10行まで。予定より実績が10%以上少ないと「遅れ」"})),
-      gridEd(sched, [{k:"name",label:"工種",w:110},{k:"ps",label:"予定開始",type:"date"},{k:"pe",label:"予定終了",type:"date"},{k:"as",label:"実績開始",type:"date"},
+      gridEd(sched, [{k:"name",label:"工種",w:110},{label:"カレンダー",calc:r => ro ? "" : h("button",{class:"btn",type:"button",onclick(){ if (!r.name){ toast("先に工種名を入れてください"); return; } hkCalOpen(r, "plan"); }},"📅 選ぶ")},{k:"ps",label:"予定開始",type:"date"},{k:"pe",label:"予定終了",type:"date"},{k:"as",label:"実績開始",type:"date"},
         {k:"prog",label:"実績(%)",type:"number",w:64},{k:"ae",label:"実績終了",type:"date"},{label:"予定",calc:r => r.ps && r.pe ? Math.round(hkPlanned(r)*100)+"%" : ""},{label:"判定",calc:r => judgeEl(hkJudge(r))},{k:"reason",label:"状況説明・遅れ理由",w:180}],
-        {ro, max:10, minWidth:1100, empty:"工種を入れると、Excel の工程表（バー）と判定が自動で出来ます。"})),
+        {ro, max:10, minWidth:1180, empty:"工種を入れると、Excel の工程表（バー）と判定が自動で出来ます。"}),
+      hkGantt(sched, ro)),
     h("div",{class:"np-sec"}, h("h3",null,"書類の提出状況", h("span",{class:"n",text:"15行まで。提出日を入れると「提出済」"})),
       gridEd(docs, [{k:"cat",label:"区分",type:"select",options:HK_DOC_CATS},{k:"name",label:"書類名",w:150},{k:"to",label:"提出先",w:80},{k:"due",label:"期限",type:"date"},{k:"made",label:"作成日",type:"date"},{k:"sub",label:"提出日",type:"date"},{label:"状態",calc:r => judgeEl(hkDocState(r))},{k:"memo",label:"内容・メモ",w:140}],
         {ro, max:15, minWidth:1000, empty:"まだ書類がありません。",
@@ -3246,6 +3386,7 @@ $("gbTask").addEventListener("change", e => { gbRemember(e.target.value, true); 
 window.addEventListener("online", () => obFlush(false));
 document.addEventListener("visibilitychange", () => { if (document.hidden) npKeep(); else obFlush(false); });
 window.addEventListener("pagehide", npKeep);
+$("calPick").addEventListener("click", e => { if (e.target === $("calPick")) hkCalClose(); });
 $("gbPhoto").addEventListener("click", () => { $("gbStatus").textContent = ""; $("gbPhotoIn").click(); });
 $("gbPhotoIn").addEventListener("change", e => {
   for (const f of e.target.files) S.gbFiles.push({file:f, url:URL.createObjectURL(f)});
@@ -3302,6 +3443,7 @@ window.addEventListener("hashchange", route);
 $("scrim").addEventListener("click", closeTask);
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
+  if (!$("calPick").hidden){ hkCalClose(); return; }
   if (!$("modal").hidden){ $("modal").hidden = true; return; }
   if (!$("lightbox").hidden){ $("lightbox").click(); return; }
   if (S.picker){ S.picker = false; renderDrawer(); return; }
