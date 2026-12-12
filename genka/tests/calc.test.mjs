@@ -93,3 +93,11 @@ test('CSV の往復', () => {
   assert.equal(C.lineAmount(rows[0]), 50000);
   assert.throws(() => C.rowsFromCSV('a,b\n1,2'));
 });
+
+test('未振分は「予算のない工種」とは分けて知らせる', () => {
+  const s = C.summary({ contract: 1000, budget: [{ kousyu: '土工', amount: 500 }], costs: [{ kousyu: '未振分', amount: 30 }, { kousyu: '', amount: 20 }, { kousyu: '土工', amount: 10 }] });
+  const t = s.alerts.map((a) => a.text).join('\n');
+  assert.match(t, /未振分の原価が 2 件（50 円）/);
+  assert.doesNotMatch(t, /予算のない工種/);
+  assert.ok(C.isUnassigned('') && C.isUnassigned('未振分') && !C.isUnassigned('土工'));
+});

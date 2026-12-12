@@ -121,6 +121,15 @@ td input.fc.manual { border-color: var(--accent); }
   .tw.wide { display: none; }
 }
 
+/* まとめて直す */
+.selbar { position: sticky; bottom: calc(10px + var(--safe-b)); z-index: 6; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  background: var(--card); border: 1px solid var(--accent); border-radius: 14px; padding: 10px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+.btn:disabled { opacity: .45; cursor: default; }
+@media (max-width: 640px) { .selbar > .sp { flex-basis: 100%; } }
+.ci input[type=checkbox], tr.click input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); pointer-events: none; flex: none; }
+.ci.on, tr.click.on td { background: rgba(37,125,224,.10); }
+.ci.on { margin: 0 -8px; padding-left: 8px; padding-right: 8px; border-radius: 8px; }
+
 /* 入力 */
 .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .form label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted); }
