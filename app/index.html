@@ -798,7 +798,7 @@ const S = {
   docsort:new Map(), dsConfirm:null,
   reports:new Map(), reportSel:"", reportOpen:false,
   gbTask:"", gbFiles:[], gbMode:null, gbBusy:false, limited:false, ready:false, npPicked:false, gbPickDate:"", gbPhase:"", obConfirm:null,
-  drBase:null, drRestored:null, rcAiBusy:false,
+  drBase:null, drRestored:null, rcAiBusy:false, mcp:null,
   books:new Map(), hkTask:"", bk:null, bkKey:"", bkDirty:false, bkFrom:"", hkOpen:-1, hkPhotos:null, hkPhotosFor:"", hkPick:null, hkExportFix:-1, hkBusy:false,
   dailies:new Map(), npDate:"", npTask:"", dr:null, drKey:"", drDirty:false, drFrom:"", npDel:false,
   schedules:new Map(), scTask:"", scMode:"site", scScale:"day", scUndo:[], scDrag:false, scKeepScroll:"",
@@ -2366,7 +2366,100 @@ function extraSection(t, ro){
       S.downloads && !S.limited ? h("button",{class:"btn",type:"button",title:"この案件の経費と日報の人工を、現場原価アプリへ渡すファイルにします",onclick(){ genkaExport(t); }},"現場原価へ書き出す") : null,
       S.downloads && photoCount ? h("button",{class:"btn",type:"button",onclick(){ exportAlbum(t, this); }},"写真帳を書き出す（"+photoCount+"枚）") : null,
       t.karte ? h("button",{class:"btn",type:"button",onclick(){ showModal("工事カルテ："+(t.title||""), t.karte, "工事カルテ_"+(t.title||"案件")+".md"); }},"工事カルテを見る") : null,
-      !ro && S.sample ? h("button",{class:"btn ai",type:"button",onclick(){ makeKarte(t, this); }}, t.karte ? "カルテを作り直す" : "工事カルテを作る") : null));
+      !ro && S.sample ? h("button",{class:"btn ai",type:"button",onclick(){ makeKarte(t, this); }}, t.karte ? "カルテを作り直す" : "工事カルテを作る") : null,
+      S.mcp ? h("button",{class:"btn",type:"button",title:"この現場のデータと写真を、共有のGoogleドライブのフォルダに保存します",onclick(){ driveSave(t, this); }},"Googleドライブに保存") : null));
+}
+/* ---------- Googleドライブに保存（Claude 版のみ。見ている人の Google Drive コネクタで書き込む） ---------- */
+// 保存先：共有フォルダ「案件ボード_現場別データ」。config/drive の folderId で変えられる
+const DRIVE = "Google Drive", DRIVE_ROOT = "1rdc6ZNtHWpVKzAxX3f0mmtnlzGnDiAJ1", FOLDER = "application/vnd.google-apps.folder";
+const dq = s => String(s).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+const safeName = s => String(s || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim().slice(0, 80) || "無題の現場";
+async function driveCall(tool, input){ return (await S.mcp.callTool(DRIVE, tool, input, {cache:false})).payload || {}; }
+async function driveFolder(parent, name){
+  const r = await driveCall("search_files", {query:"parentId = '" + dq(parent) + "' and mimeType = '" + FOLDER + "' and title = '" + dq(name) + "' and trashed = false", excludeContentSnippets:true, pageSize:5});
+  const hit = (r.files || [])[0];
+  if (hit && hit.id) return hit.id;
+  const c = await driveCall("create_file", {title:name, contentMimeType:FOLDER, parentId:parent});
+  if (!c.id) throw {code:"tool_error", message:"フォルダを作れませんでした"};
+  return c.id;
+}
+async function driveTitles(parent){
+  const names = new Set(); let token = "";
+  for (let i = 0; i < 20; i++){
+    const r = await driveCall("search_files", {query:"parentId = '" + dq(parent) + "' and trashed = false", excludeContentSnippets:true, pageSize:200, ...(token ? {pageToken:token} : {})});
+    const files = r.files || [];
+    files.forEach(f => names.add(f.title));
+    if (!files.length || !r.nextPageToken) break;
+    token = r.nextPageToken;
+  }
+  return names;
+}
+function driveErrText(e){
+  const c = e && e.code;
+  if (c === "server_not_connected" || c === "selection_required") return "Google Drive のコネクタがつながっていません。claude.ai の「設定 → コネクタ」で Google Drive を追加してください。";
+  if (c === "needs_reauth") return "Google Drive の接続が切れています。claude.ai の「設定 → コネクタ」でつなぎ直してください。";
+  if (c === "not_in_manifest" || c === "approval_required" || c === "consent_required") return "Google Drive の利用が許可されていません。もう一度押して「許可」を選んでください。";
+  if (c === "blocked_by_policy") return "組織の設定で、このページから Google Drive を使えません。";
+  if (c === "tool_error") return "Google Drive が保存を断りました。保存先フォルダの編集権限があるアカウントか確認してください。";
+  return "保存できませんでした。途中まで保存されている場合があります。Googleドライブを確認してから、もう一度押してください。";
+}
+async function driveSave(t, btn){
+  if (!S.mcp || btn.disabled) return;
+  btn.disabled = true; const label = btn.textContent;
+  const step = s => { btn.textContent = s; };
+  let photoNote = "";
+  try {
+    step("ドライブに保存中…（データを集めています）");
+    const notes = (await db.doc("tasks/"+t.id).collection("notes").orderBy("createdAt","asc").get()).docs.map(d => ({id:d.id, ...d.data()}));
+    const assign = [...S.assign.values()].filter(a => a.taskId === t.id).sort((a,b) => (a.date||"").localeCompare(b.date||""))
+      .map(a => ({...a, crewName:(S.crews.get(a.crewId) || {}).name || ""}));
+    const receipts = [...S.receipts.values()].filter(r => r.taskId === t.id);
+    const {cover, ...task} = t;
+    const data = {
+      現場: t.title || "", 保存日時: new Date().toISOString(), 元データ: "案件ボード（Claude版）",
+      task, 記録: notes, 日報: dailiesOf(t.id), 経費: receipts, 材料: mtList(t.id), 手配: assign,
+      依頼: [...S.reqs.values()].filter(r => r.taskId === t.id), 現場報告ブック: S.books.get(t.id) || null,
+    };
+    let root = DRIVE_ROOT;
+    try { const c = await db.doc("config/drive").get(); if (c.exists && c.data().folderId) root = String(c.data().folderId); } catch(e) {}
+    step("ドライブに保存中…（フォルダを確認）");
+    const site = await driveFolder(root, safeName(t.title));
+    const d = new Date(), stamp = ymd(d) + "_" + String(d.getHours()).padStart(2,"0") + String(d.getMinutes()).padStart(2,"0");
+    step("ドライブに保存中…（データ）");
+    await driveCall("create_file", {title:safeName(t.title) + "_データ_" + stamp + ".json", parentId:site, contentMimeType:"application/json", disableConversionToGoogleType:true, textContent:JSON.stringify(data, null, 2)});
+    // 写真：まだドライブに無いものだけ送る
+    const photos = [];
+    notes.forEach(n => (n.photos || []).forEach((id, i) => photos.push({id, name:ymd(new Date(n.createdAt)) + "_" + (n.phase ? n.phase + "_" : "") + n.id + "_" + (i+1) + ".jpg", dir:"写真"})));
+    receipts.forEach(r => { if (r.photo) photos.push({id:r.photo, name:(r.date || ymd(new Date(r.createdAt))) + "_" + safeName(r.vendor || "伝票").slice(0, 30) + "_" + r.id + ".jpg", dir:"伝票"}); });
+    if (photos.length){
+      const lt = await S.mcp.listTools().catch(() => ({}));
+      if (!lt.fileArgs) photoNote = "（この表示では写真を送れないため、写真" + photos.length + "枚は保存していません）";
+      else {
+        let sent = 0, failed = 0;
+        for (const dir of ["写真", "伝票"]){
+          const list = photos.filter(p => p.dir === dir); if (!list.length) continue;
+          const fid = await driveFolder(site, dir), have = await driveTitles(fid);
+          for (const p of list){
+            if (have.has(p.name)) continue;
+            step("ドライブに保存中…（写真 " + (sent + failed + 1) + "）");
+            try {
+              const blob = await (await fetch(blobUrl(p.id))).blob();
+              const type = blob.type && /^image\//.test(blob.type) ? blob.type : "image/jpeg";
+              const name = p.name.replace(/\.jpg$/, type === "image/png" ? ".png" : type === "image/webp" ? ".webp" : ".jpg");
+              if (have.has(name)) continue;
+              await driveCall("create_file", {title:name, parentId:fid, contentMimeType:type, disableConversionToGoogleType:true, base64Content:{$file:{data:blob, name, type}}});
+              sent++;
+            } catch(e){ failed++; console.warn(e); if (e && e.code && e.code !== "tool_error") throw e; }
+          }
+        }
+        photoNote = (sent ? "（写真" + sent + "枚を追加" : failed ? "（" : "（写真は保存済み") + (failed ? (sent ? "。" : "") + "写真" + failed + "枚は送れませんでした" : "") + "）";
+      }
+    }
+    toast("「" + safeName(t.title) + "」をGoogleドライブに保存しました" + photoNote);
+  } catch(e){
+    console.warn(e);
+    toast(driveErrText(e));
+  } finally { btn.disabled = false; btn.textContent = label; }
 }
 function blobToDataUrl(b){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); }); }
 function escHtml(x){ return String(x ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
@@ -4163,6 +4256,7 @@ route();
 (async () => {
   const C = window.claude;
   if (!C || !C.use){ banner("共有データに接続できません。claude.ai 上でこのページを開いてください。"); db = null; S.loaded = true; S.ready = true; render(); return; }
+  C.use("mcp").then(m => { if (m){ S.mcp = m; render(); } }).catch(() => {});
   [db, user, assets, S.sample, S.downloads] = await Promise.all([C.use("db"), C.use("user"), C.use("assets"), C.use("sample"), C.use("downloads")]);
   if (user){
     S.myId = await user.id();
@@ -4218,3 +4312,4 @@ route();
 })();
 })();
 </script>
+
