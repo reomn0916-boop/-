@@ -3,29 +3,40 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Noto+Sans+JP:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=IBM+Plex+Mono:wght@500;600&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap">
 <style>
-/* Layout: sticky toolbar over a four-lane board (lanes swipe sideways on phones) or a month grid; a record drawer slides in from the right. */
+/* VOICE  work: a site office's daily tool, read on phones in the field and on office PCs
+   IDEA   the construction-site sign board: deep site-green header band, safety-yellow for the one action that matters
+   PICTURE the board itself (lanes of site cards) and the today list; no decoration
+   COLOUR concrete-white ground, white panels, site green #0B5D3B leading, safety yellow #FFC20E for primary actions, red for late
+   TYPE   Zen Kaku Gothic New 900 for headings + BIZ UDPGothic (a universal-design face) for text
+   LAYOUT green band with brand + tabs on top (bottom tabs on phones); content in white panels on concrete */
 :root{
-  --bg:#ECEFEA; --surface:#FFFFFF; --sunken:#E2E6E0; --ink:#1B211E; --muted:#5C6660; --line:#D1D7D0;
-  --accent:#C24E1C; --accent-ink:#FFFFFF; --accent-soft:#F6E2D8;
-  --s-todo:#76807A; --s-doing:#2E6BAE; --s-review:#A9790F; --s-done:#2C8553; --danger:#B3261E;
-  --shadow:0 1px 2px rgba(27,33,30,.08),0 2px 8px rgba(27,33,30,.06);
-  --f-head:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;
-  --f-body:"Noto Sans JP","Hiragino Sans","Yu Gothic UI",system-ui,sans-serif;
+  --bg:#F1F1EC; --surface:#FFFFFF; --sunken:#E6E7E0; --ink:#141A16; --muted:#56605A; --line:#D3D6CD;
+  --accent:#0B6B43; --accent-ink:#FFFFFF; --accent-soft:#E0EFE5;
+  --band:#0B5D3B; --band-ink:#FFFFFF; --band-muted:rgba(255,255,255,.72); --band-line:rgba(255,255,255,.18);
+  --sign:#FFC20E; --sign-ink:#141A16;
+  --s-todo:#737B75; --s-doing:#1F63B5; --s-review:#B07A00; --s-done:#1E8A4C; --danger:#C3261C;
+  --shadow:0 1px 2px rgba(20,26,22,.07);
+  --f-head:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","BIZ UDPGothic",system-ui,sans-serif;
+  --f-body:"BIZ UDPGothic","Hiragino Sans","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#131715; --surface:#1C2220; --sunken:#171C1A; --ink:#E5EAE6; --muted:#98A39C; --line:#2D3531;
-  --accent:#E8743F; --accent-ink:#1B120D; --accent-soft:#3A2419;
-  --s-todo:#9CA6A0; --s-doing:#6EA5E0; --s-review:#D8AA46; --s-done:#5DBA85; --danger:#F08A80;
-  --shadow:0 1px 2px rgba(0,0,0,.35); color-scheme:dark;
+  --bg:#0E1311; --surface:#171E1A; --sunken:#121815; --ink:#E7ECE8; --muted:#9AA69F; --line:#2A332E;
+  --accent:#5CC98C; --accent-ink:#06140C; --accent-soft:#16301F;
+  --band:#0A2C1D; --band-ink:#F2F6F3; --band-muted:rgba(242,246,243,.68); --band-line:rgba(255,255,255,.12);
+  --sign:#FFC20E; --sign-ink:#141A16;
+  --s-todo:#A0AAA3; --s-doing:#6FA8EC; --s-review:#E0B341; --s-done:#5CC98C; --danger:#FF8A7E;
+  --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark;
 }}
 :root[data-theme="dark"]{
-  --bg:#131715; --surface:#1C2220; --sunken:#171C1A; --ink:#E5EAE6; --muted:#98A39C; --line:#2D3531;
-  --accent:#E8743F; --accent-ink:#1B120D; --accent-soft:#3A2419;
-  --s-todo:#9CA6A0; --s-doing:#6EA5E0; --s-review:#D8AA46; --s-done:#5DBA85; --danger:#F08A80;
-  --shadow:0 1px 2px rgba(0,0,0,.35); color-scheme:dark;
+  --bg:#0E1311; --surface:#171E1A; --sunken:#121815; --ink:#E7ECE8; --muted:#9AA69F; --line:#2A332E;
+  --accent:#5CC98C; --accent-ink:#06140C; --accent-soft:#16301F;
+  --band:#0A2C1D; --band-ink:#F2F6F3; --band-muted:rgba(242,246,243,.68); --band-line:rgba(255,255,255,.12);
+  --sign:#FFC20E; --sign-ink:#141A16;
+  --s-todo:#A0AAA3; --s-doing:#6FA8EC; --s-review:#E0B341; --s-done:#5CC98C; --danger:#FF8A7E;
+  --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark;
 }
 [hidden]{display:none!important}
 *,*::before,*::after{box-sizing:border-box}
@@ -589,6 +600,60 @@ table.np-rows{min-width:460px}
 .lightbox{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));cursor:zoom-out}
 .lightbox img{max-width:100%;max-height:100%;object-fit:contain;border-radius:4px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:80;background:var(--ink);color:var(--surface);padding:9px 16px;border-radius:8px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:calc(100% - 32px)}
+
+/* ---------- 看板デザイン（一新） ---------- */
+body::before{background:var(--band)}
+.top{background:var(--band);color:var(--band-ink);border-bottom:0;box-shadow:inset 0 -4px 0 var(--sign)}
+.top-in{padding-block:12px}
+.brand{align-items:center;gap:10px}
+.brand h1{font-size:21px;font-weight:900;letter-spacing:.06em;display:flex;align-items:center;gap:10px}
+.brand h1::before{content:"";width:22px;height:22px;border-radius:4px;flex:none;background:repeating-linear-gradient(-45deg,var(--sign) 0 5px,#141A16 5px 10px);box-shadow:0 0 0 2px var(--sign)}
+.brand small{color:var(--band-muted)}
+.tabs{background:rgba(0,0,0,.22);border-radius:10px;padding:4px}
+.tabs a{color:var(--band-muted);font-size:13.5px;font-weight:700;padding:6px 13px;border-radius:7px}
+.tabs a:hover{color:var(--band-ink)}
+.tabs a[aria-current="page"]{background:var(--sign);color:var(--sign-ink);box-shadow:none}
+.tabs a .b{background:var(--danger);color:#fff}
+.top .filters select,.top .filters input[type=search]{background:var(--surface);color:var(--ink);border-color:transparent;padding:7px 11px;border-radius:9px}
+.top .chip-toggle{background:transparent;color:var(--band-ink);border-color:var(--band-line);padding:6px 13px}
+.top .chip-toggle[aria-pressed="true"]{background:var(--band-ink);color:var(--band);border-color:var(--band-ink)}
+.top .count{color:var(--band-muted)}
+.btn{border-radius:9px;padding:7px 13px;font-weight:700;min-height:34px;transition:border-color .12s,background-color .12s}
+.btn.primary{background:var(--sign);border-color:var(--sign);color:var(--sign-ink)}
+.btn.primary:hover{filter:none;background:#FFCD38}
+.top .btn.primary{box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.btn.ai{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.chip-toggle,.pchip{font-weight:700}
+.pchip[aria-pressed="true"],.chip-toggle[aria-pressed="true"]{background:var(--band);border-color:var(--band);color:var(--band-ink)}
+main{padding-block:20px 48px}
+h2,h3{font-family:var(--f-head)}
+.col{background:var(--sunken);border-radius:12px;border-top:4px solid var(--c)}
+.col-head{padding:12px 12px 6px}
+.col-head h2{font-size:15px;font-weight:900;letter-spacing:.04em}
+.col-head .n{background:var(--surface);color:var(--ink);border-radius:999px;padding:0 8px;font-weight:700;font-size:12px}
+.card{border-radius:10px;border:1px solid var(--line);border-left:5px solid var(--c);box-shadow:var(--shadow);padding:11px 12px 10px}
+.card:hover{border-color:var(--muted);border-left-color:var(--c);box-shadow:var(--shadow)}
+.card .ttl{font-weight:700;font-size:14.5px}
+.due{font-weight:600;border-radius:5px;padding:1px 7px}
+.due.soon{background:#FFF1C2;color:#6B4C00}
+.empty{border-radius:12px;border:2px dashed var(--line)}
+.sect,.np-sec,.tile,.req,.td-card{border-radius:12px}
+.req{border:1px solid var(--line);border-left:5px solid var(--c)}
+.banner{background:#FFF1C2;color:#4A3500;border-left:5px solid var(--sign);border-radius:10px}
+.toast{background:var(--band);color:var(--band-ink);border-radius:10px;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.28)}
+.td-head h2,#calTitle,#npTitle,.cal-head h2{font-weight:900;letter-spacing:.02em}
+.add-inline{border-width:2px;border-radius:10px;font-weight:700}
+.gb-btn{border-radius:16px;background:var(--band);color:var(--band-ink);box-shadow:inset 0 -5px 0 var(--sign),var(--shadow)}
+.gb-btn.sec{background:var(--surface);color:var(--ink);box-shadow:inset 0 -5px 0 var(--sign)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .due.soon{background:#3A2E06;color:#FFD86B}:root:not([data-theme="light"]) .banner{background:#2E2506;color:#FFE3A0}}
+:root[data-theme="dark"] .due.soon{background:#3A2E06;color:#FFD86B}
+:root[data-theme="dark"] .banner{background:#2E2506;color:#FFE3A0}
+@media (max-width:640px){
+  .brand h1{font-size:19px}
+  .bnav{border-top:0;box-shadow:0 -1px 0 var(--line),0 -4px 16px rgba(0,0,0,.06)}
+  .bnav [aria-current="page"]{color:var(--accent)}
+  .bnav [aria-current="page"]::before{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--sign)}
+}
 </style>
 
 <header class="top">

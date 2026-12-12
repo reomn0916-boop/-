@@ -29,7 +29,7 @@ const head = [
   '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">',
   '<meta name="apple-mobile-web-app-capable" content="yes">',
   '<meta name="mobile-web-app-capable" content="yes">',
-  '<meta name="theme-color" content="#C24E1C">',
+  '<meta name="theme-color" content="#0B5D3B">',
   "<style>" + reset + "</style>",
   ...["app", "auth", "firestore", "storage"].map(m => `<script src="vendor/firebase-${m}-compat.js"></script>`),
   '<script src="firebase-config.js"></script>',
