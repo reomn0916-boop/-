@@ -237,6 +237,24 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 .flag.uncheck{background:var(--accent-soft);color:var(--accent)}
 .flag.ok{border:1px solid var(--s-done);color:var(--s-done)}
 .flag.bad{border:1px solid var(--danger);color:var(--danger)}
+.flag.rmc{background:#5B6770;color:#fff;font-weight:700}
+.flag.slip{background:var(--sunken);color:var(--ink);font-weight:700}
+.slip-box{border:1px solid var(--line);border-radius:9px;padding:10px;background:var(--bg);display:flex;flex-direction:column;gap:8px;min-width:0}
+.slip-box h4{margin:0;font-size:13px;color:var(--ink)}
+.slip-box .slip-note{margin:0;font-size:12px;color:var(--muted)}
+.slip-lines{display:flex;flex-direction:column;gap:6px}
+.slip-line{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.1fr) 76px 58px minmax(0,1.3fr) 34px;gap:6px;align-items:center}
+.slip-line .x{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:7px;height:32px;cursor:pointer}
+.slip-head{font-size:11px;color:var(--muted)}
+.slip-extra{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 10px}
+@media (max-width:640px){
+  .slip-line{grid-template-columns:minmax(0,1fr) 76px 58px 34px;padding-bottom:6px;border-bottom:1px dashed var(--line)}
+  .slip-line > :nth-child(1){grid-column:1/4;grid-row:1} .slip-line > .x{grid-column:4;grid-row:1}
+  .slip-line > :nth-child(2){grid-column:1/2;grid-row:2} .slip-line > :nth-child(3){grid-column:2/3;grid-row:2} .slip-line > :nth-child(4){grid-column:3/5;grid-row:2}
+  .slip-line > :nth-child(5){grid-column:1/-1;grid-row:3}
+  .slip-head{display:none}
+  .slip-extra{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 .rc-form{background:var(--surface);border:1px solid var(--accent);border-radius:10px;padding:12px 14px;margin-bottom:14px;display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:14px}
 @media (max-width:640px){.rc-form{grid-template-columns:minmax(0,1fr)}}
 .rc-form .ph{width:100%;max-height:320px;object-fit:contain;border-radius:6px;background:var(--sunken);cursor:zoom-in}
@@ -718,7 +736,7 @@ h2,h3{font-family:var(--f-head)}
       <div class="gb-hint" id="gbHint" hidden></div>
       <div id="gbNew"></div>
       <button class="gb-btn" id="gbPhoto" type="button"><span class="ic" aria-hidden="true">📷</span><span>写真で記録<small>撮ってひとこと添えるだけ</small></span></button>
-      <button class="gb-btn" id="gbReceipt" type="button"><span class="ic" aria-hidden="true">🧾</span><span>レシートを撮る<small>撮るだけ。確認は経理がまとめて行います</small></span></button>
+      <button class="gb-btn" id="gbReceipt" type="button"><span class="ic" aria-hidden="true">🧾</span><span>伝票・レシートを撮る<small>生コン・資材の伝票もOK。確認は経理がまとめて行います</small></span></button>
       <button class="gb-btn" id="gbNippo" type="button"><span class="ic" aria-hidden="true">📝</span><span>日報を書く<small>手配表から人工・協力業者を下書きします</small></span></button>
       <button class="gb-btn sec" id="gbToday" type="button"><span class="ic" aria-hidden="true">👷</span><span>今日の手配と予定</span></button>
       <input type="file" id="gbPhotoIn" accept="image/*" capture="environment" multiple hidden>
@@ -811,7 +829,7 @@ h2,h3{font-family:var(--f-head)}
     </div>
     <div class="kh-tools">
       <select id="khProj" aria-label="読み取った伝票をひも付ける案件"></select>
-      <button class="btn primary" id="khScan" type="button">📷 レシート・伝票を読み取る</button>
+      <button class="btn primary" id="khScan" type="button">📷 レシート・生コン・資材の伝票を読み取る</button>
       <button class="btn" id="khManual" type="button">＋ 手入力</button>
       <button class="btn ai" id="khAiFill" type="button" hidden></button>
       <input type="file" id="khFiles" accept="image/*" multiple hidden>
@@ -824,6 +842,7 @@ h2,h3{font-family:var(--f-head)}
       <div class="panel"><h3>勘定科目別</h3><div class="bars" id="khCat"></div></div>
       <div class="panel"><h3>案件別</h3><div class="tbl-wrap" id="khProjTbl"></div></div>
     </div>
+    <div class="panel" id="khSlipPanel" hidden><h3>生コン・資材の納品（この月）</h3><div class="tbl-wrap" id="khSlip"></div></div>
     <div class="panel"><h3 id="khListTitle">明細</h3><div class="tbl-wrap" id="khList"></div></div>
     <div class="panel" style="margin-top:14px"><h3>立替精算（未精算・全期間）</h3><div class="tbl-wrap" id="khReimb"></div></div>
   </section>
@@ -1911,20 +1930,50 @@ function relatedReqs(t, ro){
 /* ---------- 経費（レシート・伝票） ---------- */
 const CATS = ["材料費","外注費","燃料費","消耗品費","工具器具備品","修繕費","車両費","旅費交通費","通信費","交際費","会議費","福利厚生費","事務用品費","雑費"];
 const PAYS = ["現金","カード","振込","電子マネー","立替（個人）","不明"];
-const KINDS = ["レシート","領収書","納品書","請求書","その他"];
+const KINDS = ["レシート","領収書","納品書","生コン伝票","請求書","その他"];
+/* 生コン・資材の伝票：金額がなくても、品名・数量で記録して材料表・日報とつなぐ */
+const SLIP_KINDS = ["納品書","生コン伝票"];
+const KIND_LABEL = {"納品書":"納品書（資材）","生コン伝票":"生コン伝票（納入書）"};
+const isSlip = r => !!r && SLIP_KINDS.includes(r.kind);
+const RMC_RE = /生コン|生ｺﾝ|レディーミクスト|コンクリート|ｺﾝｸﾘｰﾄ/;
+function slipLines(r){ return Array.isArray(r && r.lines) ? r.lines.filter(l => l && (String(l.name||"").trim() || Number(l.qty))) : []; }
+function slipQty(l){ const q = Number(l && l.qty); return isFinite(q) ? q : 0; }
+const r2 = x => Math.round(x * 100) / 100;
+const unitNorm = u => { const x = String(u||"").normalize("NFKC").trim(); return /^(m3|m\^3|立米|立方メートル|リューベ|りゅうべ)$/i.test(x) ? "m³" : /^(m2|m\^2|平米)$/i.test(x) ? "m²" : x; };
+function slipSummary(r){ return slipLines(r).map(l => [l.name, l.spec, l.qty != null && l.qty !== "" ? l.qty + (l.unit||"") : ""].filter(Boolean).join(" ")).join("、"); }
+function rmcM3(r){ return r && r.kind === "生コン伝票" ? r2(slipLines(r).reduce((a,l) => a + slipQty(l), 0)) : 0; }
+const mtNorm = s => String(s||"").normalize("NFKC").replace(/\s+/g,"").toLowerCase();
+/* 伝票の品名から、その現場の材料表の行を探す */
+function mtMatch(taskId, line){
+  const n = mtNorm(line && line.name); if (!taskId || !n) return null;
+  const list = mtList(taskId).filter(m => m.status !== "不要" && mtNorm(m.name)), sp = mtNorm(line.spec);
+  return list.find(m => mtNorm(m.name) === n && sp && mtNorm(m.spec) === sp)
+    || list.find(m => mtNorm(m.name) === n)
+    || list.find(m => n.includes(mtNorm(m.name)) || mtNorm(m.name).includes(n))
+    || (RMC_RE.test(line.name) ? list.find(m => RMC_RE.test(m.name)) : null) || null;
+}
+function slipMatch(taskId, lines){ return (lines||[]).map(l => ({...l, materialId: l.materialId && S.materials.has(l.materialId) && S.materials.get(l.materialId).taskId === taskId ? l.materialId : ((mtMatch(taskId, l)||{}).id || null)})); }
+function deliveredQty(mid, skipId){ let v = 0; for (const r of S.receipts.values()) if (r.id !== skipId && isSlip(r)) for (const l of slipLines(r)) if (l.materialId === mid) v += slipQty(l); return r2(v); }
 const yen = n => "¥" + Math.round(Number(n) || 0).toLocaleString("ja-JP");
 const ym = d => d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0");
 function rcMonth(r){ return (r.date || (r.createdAt || "").slice(0,10) || "").slice(0,7); }
 function rcProject(r){ const t = r.taskId && S.tasks.get(r.taskId); return (t && t.project) || r.project || ""; }
 function isDup(r){
-  if (!r.total || !r.date) return false;
+  if (!r.date) return false;
+  if (isSlip(r) && !r.total){
+    if (!r.slipNo && !r.truck && !r.shipTime) return false;
+    const key = x => [x.vendor||"", x.slipNo||"", x.truck||"", x.shipTime||"", slipSummary(x)].join("|");
+    for (const o of S.receipts.values()) if (o.id !== r.id && o.date === r.date && isSlip(o) && key(o) === key(r)) return true;
+    return false;
+  }
+  if (!r.total) return false;
   for (const o of S.receipts.values()) if (o.id !== r.id && o.date === r.date && Number(o.total) === Number(r.total) && (o.vendor||"") === (r.vendor||"")) return true;
   return false;
 }
 const INV_RE = /^T\d{13}$/;
 function monthReceipts(){
   const m = S.khMonth;
-  return [...S.receipts.values()].filter(r => rcMonth(r) === m && (!S.q.trim() || ((r.vendor||"")+" "+(r.items||"")+" "+(r.memo||"")+" "+rcProject(r)).toLowerCase().includes(S.q.trim().toLowerCase())))
+  return [...S.receipts.values()].filter(r => rcMonth(r) === m && (!S.q.trim() || ((r.vendor||"")+" "+(r.items||"")+" "+(r.memo||"")+" "+rcProject(r)+" "+(KIND_LABEL[r.kind]||r.kind||"")+" "+slipSummary(r)+" "+(r.slipNo||"")+" "+(r.truck||"")).toLowerCase().includes(S.q.trim().toLowerCase())))
     .sort((a,b) => (b.date||"").localeCompare(a.date||"") || (b.createdAt||"").localeCompare(a.createdAt||""));
 }
 function renderKeihi(){
@@ -1950,7 +1999,7 @@ function renderKeihi(){
   const total = list.reduce((a,r) => a + (Number(r.total)||0), 0);
   const tax = list.reduce((a,r) => a + (Number(r.tax10)||0) + (Number(r.tax8)||0), 0);
   const unchecked = list.filter(r => r.status !== "checked").length;
-  const noInv = list.filter(r => !INV_RE.test(r.invoiceNo||"")).length;
+  const noInv = list.filter(r => !(isSlip(r) && !r.total) && !INV_RE.test(r.invoiceNo||"")).length;
   const tile = (k, v, warn) => h("div",{class:"tile"+(warn ? " warn" : "")}, h("div",{class:"k",text:k}), h("div",{class:"v",text:v}));
   $("khTiles").replaceChildren(tile("合計（税込）", yen(total)), tile("うち消費税", yen(tax)), tile("未確認", unchecked+" 件", unchecked > 0), tile("インボイス番号なし", noInv+" 件", noInv > 0));
 
@@ -1969,6 +2018,7 @@ function renderKeihi(){
     h("p",{class:"muted",style:"margin:0;font-size:13px",text:"案件にひも付いた経費はまだありません。"}));
 
   renderReimb();
+  renderSlipSum(list);
   $("khListTitle").textContent = "明細 · " + list.length + "件";
   $("khList").replaceChildren(list.length ? h("table",{class:"tbl"},
     h("thead",null, h("tr",null, h("th",null,""), h("th",null,"日付"), h("th",null,"取引先・品目"), h("th",null,"勘定科目"), h("th",null,"案件"), h("th",{class:"num"},"税込"), h("th",null,"状態"))),
@@ -1976,18 +2026,53 @@ function renderKeihi(){
         onkeydown(e){ if (e.key === "Enter") this.click(); }},
       h("td",null, r.photo ? h("img",{class:"thumb",src:blobUrl(r.photo),alt:"",loading:"lazy",onerror(){ this.remove(); }}) : null),
       h("td",{class:"num",text: r.date ? fmtDay(r.date) : "日付不明"}),
-      h("td",null, h("div",{text:r.vendor || "（取引先不明）"}), r.items ? h("div",{class:"muted",style:"font-size:12px",text:r.items}) : null),
+      h("td",null, h("div",null, isSlip(r) ? h("span",{class:"flag "+(r.kind === "生コン伝票" ? "rmc" : "slip"),text:r.kind === "生コン伝票" ? "生コン" : "納品書"}) : null, r.vendor || "（取引先不明）"),
+        (r.items || slipSummary(r)) ? h("div",{class:"muted",style:"font-size:12px",text:r.items || slipSummary(r)}) : null,
+        r.kind === "生コン伝票" && (r.truck || r.shipTime || r.arriveTime) ? h("div",{class:"muted",style:"font-size:12px",text:[r.truck ? "車番 "+r.truck : "", r.shipTime ? "出荷 "+r.shipTime : "", r.arriveTime ? "着 "+r.arriveTime : ""].filter(Boolean).join("　")}) : null),
       h("td",{text:r.category || "未分類"}),
       h("td",{text:rcProject(r) || "—"}),
-      h("td",{class:"num",text:yen(r.total)}),
+      h("td",{class:"num",title: isSlip(r) && !r.total ? "金額は請求書で計上" : null,text: isSlip(r) && !r.total ? "—" : yen(r.total)}),
       h("td",null,
         r.status === "checked" ? h("span",{class:"flag ok",text:"確認済み"}) : h("span",{class:"flag uncheck",text:"未確認"}),
-        !INV_RE.test(r.invoiceNo||"") ? h("span",{class:"flag bad",text:"インボイス番号なし"}) : null,
+        isSlip(r) && !r.total ? null : !INV_RE.test(r.invoiceNo||"") ? h("span",{class:"flag bad",text:"インボイス番号なし"}) : null,
         isDup(r) ? h("span",{class:"flag bad",text:"重複の可能性"}) : null,
         r.ai && r.ai.confidence === "low" ? h("span",{class:"flag bad",text:"読み取り不確か"}) : null,
         r.payment === "立替（個人）" ? h("span",{class:"flag "+(r.settled ? "ok" : "uncheck"),text: r.settled ? "立替・精算済み" : "立替・未精算"}) : null)
     )))) : h("div",{class:"empty"}, h("strong",{text: !db ? "共有データに接続できません" : !S.rcLoaded ? "読み込み中…" : "この月の経費はまだありません"}),
-      ro ? "" : S.sample ? "「📷 レシート・伝票を読み取る」で写真を選ぶと、AIが日付・取引先・金額・勘定科目を読み取って登録します。複数枚まとめて選べます。" : "「＋ 手入力」から登録できます。"));
+      ro ? "" : S.sample ? "「📷 レシート・生コン・資材の伝票を読み取る」で写真を選ぶと、AIが日付・取引先・金額・勘定科目と、生コンの配合・数量や資材の品目を読み取って登録します。複数枚まとめて選べます。" : "「＋ 手入力」から登録できます。"));
+}
+/* 伝票を保存したら、つないだ材料表の行の状態を進める（必要数量に届いたら「納品済」） */
+async function slipDeliver(data, rid){
+  const moved = [], ids = [...new Set(data.lines.map(l => l.materialId).filter(Boolean))];
+  for (const mid of ids){
+    const m = S.materials.get(mid); if (!m) continue;
+    const got = r2(deliveredQty(mid, rid) + data.lines.filter(l => l.materialId === mid).reduce((a,l) => a + slipQty(l), 0));
+    const need = mtCalc(m).need || 0, p = {};
+    if (need > 0 && got >= need && m.status !== "納品済" && m.status !== "不要"){ p.status = "納品済"; if (!m.deliveryDate && data.date) p.deliveryDate = data.date; moved.push(((m.name||"") + (m.spec ? " " + m.spec : "")).trim()); }
+    else if (m.status === "未発注" && got > 0) p.status = "発注済";
+    if (Object.keys(p).length) await patchDoc("materials/" + mid, p);
+  }
+  return moved;
+}
+/* この月の生コン・資材の伝票を現場ごとにまとめる */
+function renderSlipSum(list){
+  const slips = list.filter(isSlip), by = {};
+  $("khSlipPanel").hidden = !slips.length;
+  if (!slips.length){ $("khSlip").replaceChildren(); return; }
+  for (const r of slips){
+    const k = rcProject(r) || (S.tasks.get(r.taskId) || {}).title || "（案件なし）";
+    const o = by[k] = by[k] || {m3:0, trucks:0, mat:0, noAmt:0, specs:{}};
+    if (r.kind === "生コン伝票"){ o.m3 = r2(o.m3 + rmcM3(r)); o.trucks++; for (const l of slipLines(r)) if (l.spec) o.specs[l.spec] = r2((o.specs[l.spec]||0) + slipQty(l)); }
+    else o.mat++;
+    if (!r.total) o.noAmt++;
+  }
+  $("khSlip").replaceChildren(h("table",{class:"tbl"},
+    h("thead",null, h("tr",null, h("th",null,"案件"), h("th",{class:"num"},"生コン 納入量"), h("th",{class:"num"},"台数"), h("th",null,"配合ごと"), h("th",{class:"num"},"資材の納品書"), h("th",{class:"num"},"金額未入力"))),
+    h("tbody",null, Object.entries(by).sort((a,b) => b[1].m3 - a[1].m3).map(([k,o]) => h("tr",null,
+      h("td",{text:k}), h("td",{class:"num",text: o.trucks ? o.m3 + " m³" : "—"}), h("td",{class:"num",text: o.trucks ? o.trucks + " 台" : "—"}),
+      h("td",{class:"muted",style:"font-size:12px",text:Object.entries(o.specs).map(([s,q]) => s + "：" + q + "m³").join("、") || "—"}),
+      h("td",{class:"num",text: o.mat ? o.mat + " 件" : "—"}), h("td",{class:"num",title:"金額は請求書が届いたら計上します",text: o.noAmt ? o.noAmt + " 件" : "—"}))))),
+    h("p",{class:"muted",style:"margin:6px 0 0;font-size:12px",text:"金額が書かれていない伝票は数量だけで記録しています。金額は請求書で計上してください。"}));
 }
 function rcForm(){
   const r = S.rcEdit ? S.receipts.get(S.rcEdit) : null;
@@ -1995,33 +2080,82 @@ function rcForm(){
   const ro = !S.canWrite || !db;
   const v = r || {date:todayYmd(), kind:"レシート", category:"材料費", payment:"現金", taskId:S.khProj || null};
   const inp = (id, type, val, attrs) => { const e = h("input",{id, type, ...(attrs||{}), readonly:ro}); e.value = val ?? ""; return e; };
-  const sel = (id, list, val) => { const e = h("select",{id, disabled:ro}, list.map(x => h("option",{value:x},x))); e.value = list.includes(val) ? val : list[list.length-1]; return e; };
+  const sel = (id, list, val) => { const e = h("select",{id, disabled:ro}, list.map(x => h("option",{value:x},KIND_LABEL[x] || x))); e.value = list.includes(val) ? val : list[list.length-1]; return e; };
   const fDate = inp("rcDate","date",v.date), fVendor = inp("rcVendor","text",v.vendor,{placeholder:"例：〇〇ホームセンター"}), fItems = inp("rcItems","text",v.items,{placeholder:"例：コンパネ 10枚、ビス"});
-  const fTotal = inp("rcTotal","number",v.total,{min:"0",step:"1",inputmode:"numeric"}), fTax10 = inp("rcTax10","number",v.tax10,{min:"0",step:"1",inputmode:"numeric"}), fTax8 = inp("rcTax8","number",v.tax8,{min:"0",step:"1",inputmode:"numeric"});
+  const fTotal = inp("rcTotal","number",v.total || "",{min:"0",step:"1",inputmode:"numeric"}), fTax10 = inp("rcTax10","number",v.tax10,{min:"0",step:"1",inputmode:"numeric"}), fTax8 = inp("rcTax8","number",v.tax8,{min:"0",step:"1",inputmode:"numeric"});
   const fInv = inp("rcInv","text",v.invoiceNo,{placeholder:"T + 13桁",autocapitalize:"characters"});
   const fKind = sel("rcKind",KINDS,v.kind), fCat = sel("rcCat",CATS,v.category), fPay = sel("rcPay",PAYS,v.payment);
   const tasks = [...S.tasks.values()].sort((a,b) => ((a.project||"")+(a.title||"")).localeCompare((b.project||"")+(b.title||""),"ja"));
   const fTask = h("select",{id:"rcTask",disabled:ro}, h("option",{value:""},"なし"), tasks.map(t => h("option",{value:t.id},(t.project ? t.project+" ／ " : "")+(t.title||"（無題）"))));
   fTask.value = v.taskId || "";
   const fMemo = h("textarea",{id:"rcMemo",rows:"2",readonly:ro}); fMemo.value = v.memo || "";
+  /* 生コン・資材の伝票：品名・規格・数量と、材料表のどの行かを入れる */
+  let lines = slipLines(v).map(l => ({name:l.name||"", spec:l.spec||"", qty:l.qty ?? null, unit:l.unit||"", materialId:l.materialId||null, _manual:!!l.materialId}));
+  const fSlipNo = inp("rcSlipNo","text",v.slipNo,{placeholder:"伝票番号"}), fTruck = inp("rcTruck","text",v.truck,{placeholder:"例：12-34"});
+  const fShip = inp("rcShip","time",v.shipTime), fArrive = inp("rcArrive","time",v.arriveTime), fPlace = inp("rcPlace","text",v.place,{placeholder:"例：1階床スラブ"});
+  const slipBox = h("div",{class:"full slip-box"});
+  const renderSlip = () => {
+    const kind = fKind.value;
+    slipBox.hidden = !SLIP_KINDS.includes(kind);
+    if (slipBox.hidden) return;
+    const rmc = kind === "生コン伝票", taskId = fTask.value || null, mats = taskId ? mtList(taskId).filter(m => m.status !== "不要") : [];
+    if (!lines.length) lines.push(rmc ? {name:"生コンクリート", spec:"", qty:null, unit:"m³", materialId:null} : {name:"", spec:"", qty:null, unit:"", materialId:null});
+    lines.forEach(l => { if (l.materialId && !mats.some(m => m.id === l.materialId)) { l.materialId = null; l._manual = false; } if (!l._manual && !l.materialId) l.materialId = (mtMatch(taskId, l) || {}).id || null; });
+    const li = (l, k, type, ph) => { const e = h("input",{type:type||"text",readonly:ro,placeholder:ph||"","aria-label":ph||k}); if (type === "number"){ e.step = "any"; e.min = "0"; e.inputMode = "decimal"; }
+      e.value = l[k] ?? ""; e.addEventListener("input", () => { l[k] = type === "number" ? (e.value === "" ? null : Number(e.value)) : e.value; });
+      if (k === "name") e.addEventListener("change", () => { if (!l._manual){ l.materialId = (mtMatch(taskId, l) || {}).id || null; renderSlip(); } });
+      return e; };
+    const matSel = l => { const e = h("select",{disabled:ro || !mats.length,"aria-label":"材料表の行"}, h("option",{value:""}, mats.length ? "材料表とつながない" : "材料表に行がありません"),
+      mats.map(m => h("option",{value:m.id}, ((m.name||"") + (m.spec ? " " + m.spec : "")).trim() || "（名前なし）")));
+      e.value = l.materialId || ""; e.addEventListener("change", () => { l.materialId = e.value || null; l._manual = true; }); return e; };
+    slipBox.replaceChildren(
+      h("h4",null, rmc ? "生コンの納入内容" : "納品された資材"),
+      h("p",{class:"slip-note",text: rmc ? "配合（例：24-18-20 N）と、この車の納入量（m³）を入れます。累計ではなく1台分です。" : "品目ごとに1行。材料表の行とつなぐと、材料表に「納品済み」の数量が出ます。"}),
+      h("div",{class:"slip-line slip-head","aria-hidden":"true"}, h("span",null,"品名"), h("span",null, rmc ? "配合" : "規格"), h("span",null,"数量"), h("span",null,"単位"), h("span",null,"材料表の行"), h("span")),
+      h("div",{class:"slip-lines"}, lines.map((l, i) => h("div",{class:"slip-line"},
+        li(l,"name","text","品名"), li(l,"spec","text", rmc ? "配合（例：24-18-20 N）" : "規格"), li(l,"qty","number","数量"), li(l,"unit","text","単位"), matSel(l),
+        ro ? h("span") : h("button",{class:"x",type:"button","aria-label":"この行を消す",onclick(){ lines.splice(i, 1); renderSlip(); }},"×")))),
+      ro ? null : h("div",null, h("button",{class:"btn",type:"button",onclick(){ lines.push({name:"", spec:"", qty:null, unit: rmc ? "m³" : "", materialId:null}); renderSlip(); }},"＋ 行を追加")),
+      h("div",{class:"slip-extra"},
+        h("label",null,"伝票番号", fSlipNo),
+        rmc ? h("label",null,"車番", fTruck) : null,
+        rmc ? h("label",null,"出荷時刻", fShip) : null,
+        rmc ? h("label",null,"到着時刻", fArrive) : null,
+        h("label",{style: rmc ? "grid-column:1/-1" : "grid-column:2/-1"}, rmc ? "打設箇所" : "納入場所", fPlace)),
+      h("p",{class:"slip-note",text:"金額が書かれていない伝票は、税込金額を空欄のまま保存できます（金額は請求書で計上）。"}));
+  };
+  fKind.addEventListener("change", () => { if (SLIP_KINDS.includes(fKind.value) && !r) fCat.value = "材料費"; if (fKind.value === "生コン伝票" && !lines.some(l => l.name || l.qty)) lines = []; renderSlip(); });
+  fTask.addEventListener("change", renderSlip);
+  renderSlip();
   const close = () => { S.rcEdit = null; S.rcNew = false; S.rcConfirmDel = false; $("khForm").replaceChildren(); render(); };
   const collect = () => {
     const t = S.tasks.get(fTask.value);
     return {date:fDate.value || null, kind:fKind.value, vendor:fVendor.value.trim(), items:fItems.value.trim(), total:Number(fTotal.value)||0,
       tax10:fTax10.value === "" ? null : Number(fTax10.value), tax8:fTax8.value === "" ? null : Number(fTax8.value),
       invoiceNo:fInv.value.trim().toUpperCase().replace(/[^T0-9]/g,""), category:fCat.value, payment:fPay.value,
-      taskId:fTask.value || null, project: t ? (t.project || "") : "", memo:fMemo.value.trim()};
+      taskId:fTask.value || null, project: t ? (t.project || "") : "", memo:fMemo.value.trim(),
+      ...slipData()};
+  };
+  const slipData = () => {
+    if (!SLIP_KINDS.includes(fKind.value)) return {lines:[], slipNo:"", truck:"", shipTime:"", arriveTime:"", place:""};
+    const rmc = fKind.value === "生コン伝票";
+    return {lines: lines.filter(l => String(l.name||"").trim() || Number(l.qty)).map(l => ({name:String(l.name||"").trim(), spec:String(l.spec||"").trim(), qty: l.qty === null || l.qty === "" || isNaN(Number(l.qty)) ? null : Number(l.qty), unit:unitNorm(l.unit), materialId:l.materialId || null})),
+      slipNo:fSlipNo.value.trim(), truck: rmc ? fTruck.value.trim() : "", shipTime: rmc ? fShip.value : "", arriveTime: rmc ? fArrive.value : "", place:fPlace.value.trim()};
   };
   const save = async (checked) => {
     const data = collect();
-    if (!data.total){ fTotal.focus(); toast("税込金額を入れてください"); return; }
+    const slipOk = isSlip(data) && data.lines.some(l => slipQty(l) > 0);
+    if (!data.total && !slipOk){ fTotal.focus(); toast(isSlip(data) ? "税込金額か、納品の数量を入れてください" : "税込金額を入れてください"); return; }
+    if (isSlip(data) && !data.items) data.items = slipSummary(data).slice(0, 100);
     const now = new Date().toISOString();
     if (checked){ data.status = "checked"; data.checkedBy = S.myId; data.checkedAt = now; }
+    let newId = null;
     try {
       if (r) await withRetry(() => db.doc("receipts/"+r.id).update({...data, updatedAt:now, updatedBy:S.myId}));
-      else { const ref = db.collection("receipts").doc(); await withRetry(() => ref.set({...data, status: checked ? "checked" : "unchecked", photo:null, createdBy:S.myId, createdAt:now, updatedAt:now})); }
+      else { const ref = db.collection("receipts").doc(); newId = ref.id; await withRetry(() => ref.set({...data, status: checked ? "checked" : "unchecked", photo:null, createdBy:S.myId, createdAt:now, updatedAt:now})); }
       if (data.date && rcMonth(data) !== S.khMonth) S.khMonth = rcMonth(data);
-      toast(checked ? "確認済みにしました" : "保存しました"); close();
+      const moved = isSlip(data) ? await slipDeliver(data, r ? r.id : newId) : [];
+      toast((checked ? "確認済みにしました" : "保存しました") + (moved.length ? "。材料表の「" + moved.join("」「") + "」を納品済みにしました" : "")); close();
     } catch(e){ writeError(e); }
   };
   const del = async () => {
@@ -2042,6 +2176,7 @@ function rcForm(){
       h("label",null,"消費税 10%（円）", fTax10), h("label",null,"消費税 8%（円）", fTax8),
       h("label",null,"インボイス登録番号", fInv), h("label",null,"支払方法", fPay),
       h("label",{class:"full"},"案件", fTask),
+      slipBox,
       h("label",{class:"full"},"メモ", fMemo),
       ro ? null : h("div",{class:"full",style:"display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center"},
         r && (S.canEdit || r.createdBy === S.myId) ? (S.rcConfirmDel
@@ -2053,12 +2188,17 @@ function rcForm(){
       ro ? h("div",{class:"full"}, h("button",{class:"btn",type:"button",onclick:close},"閉じる")) : null));
 }
 function rcPrompt(task){
-  return "この画像は日本の建設会社が受け取ったレシート・領収書・納品書・請求書のいずれかです。経費として記録するため、読み取った内容を次のJSONだけで返してください。\n" +
-    '{"kind":"レシート|領収書|納品書|請求書|その他","date":"YYYY-MM-DD または null","vendor":"店名・取引先名","items":"主な品目を30字以内","total":税込合計の数値,"tax10":10%対象の消費税額の数値またはnull,"tax8":8%対象の消費税額の数値またはnull,"invoiceNo":"Tで始まる13桁の登録番号またはnull","category":"次の一覧から1つ","payment":"現金|カード|振込|電子マネー|不明","confidence":"high|medium|low","notes":"読み取れなかった点や注意点（なければ空文字）"}\n' +
+  return "この画像は日本の建設会社が受け取ったレシート・領収書・納品書・請求書、または生コンクリートの納入書（出荷伝票）のいずれかです。経費・納品の記録として、読み取った内容を次のJSONだけで返してください。\n" +
+    '{"kind":"レシート|領収書|納品書|生コン伝票|請求書|その他","date":"YYYY-MM-DD または null","vendor":"店名・取引先名","items":"主な品目を30字以内","total":税込合計の数値,"tax10":10%対象の消費税額の数値またはnull,"tax8":8%対象の消費税額の数値またはnull,"invoiceNo":"Tで始まる13桁の登録番号またはnull","category":"次の一覧から1つ","payment":"現金|カード|振込|電子マネー|不明","confidence":"high|medium|low","notes":"読み取れなかった点や注意点（なければ空文字）",' +
+    '"slipNo":"伝票番号・納入書番号またはnull","lines":[{"name":"品名","spec":"規格・寸法・配合","qty":数量の数値またはnull,"unit":"単位"}],"truck":"車番またはnull","shipTime":"出荷時刻 HH:MM またはnull","arriveTime":"到着（着）時刻 HH:MM またはnull","place":"打設箇所・納入場所またはnull"}\n' +
     "勘定科目の一覧：" + CATS.join("、") + "。\n" +
+    "生コンクリートの納入書・出荷伝票は kind を「生コン伝票」にし、lines に1行だけ入れる：name は品名（例：普通コンクリート）、spec は配合の呼び方（例：24-18-20 N）、qty はこの車の納入量（m³。累計ではない）、unit は m³。truck・shipTime・arriveTime・place もあれば入れる。" +
+    "資材の納品書は kind を「納品書」にし、品目ごとに lines を作る（20行まで）。レシートや請求書でも品目が読めれば lines に入れてよい。" +
+    "金額が書かれていない伝票は total を 0 にする。生コン・資材の勘定科目は材料費。\n" +
     "金額は数字だけ（カンマや円記号なし）。年が省略されていたら " + todayYmd() + " に最も近い過去の日付にする。" +
     (task ? "この伝票は「" + (task.project||"") + " ／ " + (task.title||"") + "」の現場のものです。" : "");
 }
+function hhmm(x){ const m = /^(\d{1,2})[:：時](\d{2})/.exec(String(x||"").normalize("NFKC").trim()); return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? m[1].padStart(2,"0") + ":" + m[2] : ""; }
 function rcFields(res){
   res = res || {};
   const num = x => (x === null || x === undefined || x === "" || isNaN(Number(x))) ? null : Math.round(Number(x));
@@ -2066,6 +2206,10 @@ function rcFields(res){
     vendor:String(res.vendor||"").slice(0,100), items:String(res.items||"").slice(0,100), total:num(res.total) || 0, tax10:num(res.tax10), tax8:num(res.tax8),
     invoiceNo:String(res.invoiceNo||"").toUpperCase().replace(/[^T0-9]/g,""), category: CATS.includes(res.category) ? res.category : "雑費",
     payment: PAYS.includes(res.payment) ? res.payment : "不明",
+    lines: (Array.isArray(res.lines) ? res.lines : []).slice(0, 20).map(l => ({name:String((l && l.name)||"").slice(0,60), spec:String((l && l.spec)||"").slice(0,60),
+      qty: l && l.qty !== null && l.qty !== "" && isFinite(Number(l.qty)) ? r2(Number(l.qty)) : null, unit:unitNorm((l && l.unit)||"").slice(0,12), materialId:null})).filter(l => l.name || l.qty),
+    slipNo:String(res.slipNo||"").slice(0,40), truck:String(res.truck||"").slice(0,20), place:String(res.place||"").slice(0,60),
+    shipTime: hhmm(res.shipTime), arriveTime: hhmm(res.arriveTime),
     ai:{confidence:["high","medium","low"].includes(res.confidence) ? res.confidence : "low", notes:String(res.notes||"").slice(0,200)}};
 }
 /* 写真だけで登録した伝票（現場で撮ったものなど）を、あとからAIで読み取って埋める */
@@ -2074,6 +2218,8 @@ async function rcAiFill(r, blob){
   if (!blob){ const resp = await fetch(blobUrl(r.photo)); if (!resp.ok) throw new Error("photo " + resp.status); blob = await resp.blob(); }
   const res = await S.sample.json(rcPrompt(S.tasks.get(r.taskId)), {images:[blob], cache:false});
   const f = rcFields(res);
+  f.lines = slipMatch(r.taskId, f.lines);
+  if (isSlip(f) && !f.items) f.items = slipSummary(f).slice(0, 100);
   if (!f.date) delete f.date;  // 読めなかったときは撮影日のまま
   await patchDoc("receipts/" + r.id, {...f, memo: (r.memo || "") === "現場で撮影（未入力）" ? "現場で撮影（AIで読み取り）" : (r.memo || "")});
 }
@@ -2090,7 +2236,9 @@ async function scanReceipts(files, progEl){
       let photo = null;
       if (assets){ try { photo = (await withRetry(() => assets.upload(blob, blob.type ? undefined : {type:"image/jpeg"}))).id; } catch(e){ console.warn(e); } }
       const now = new Date().toISOString();
-      const doc = {...rcFields(res), taskId: task ? task.id : null, project: task ? (task.project||"") : "", memo:"",
+      const f = rcFields(res); f.lines = slipMatch(task ? task.id : null, f.lines);
+      if (isSlip(f) && !f.items) f.items = slipSummary(f).slice(0, 100);
+      const doc = {...f, taskId: task ? task.id : null, project: task ? (task.project||"") : "", memo:"",
         photo, status:"unchecked", createdBy:S.myId, createdAt:now, updatedAt:now};
       const ref = db.collection("receipts").doc();
       await withRetry(() => ref.set(doc));
@@ -2108,8 +2256,8 @@ async function scanReceipts(files, progEl){
 function csvCell(x){ const s = String(x ?? ""); return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; }
 async function exportCsv(){
   const list = monthReceipts().slice().reverse();
-  const head = ["日付","種類","取引先","品目","勘定科目","案件","税込金額","消費税10%","消費税8%","インボイス登録番号","支払方法","立替精算","状態","メモ"];
-  const rows = list.map(r => [r.date||"", r.kind||"", r.vendor||"", r.items||"", r.category||"", rcProject(r), Number(r.total)||0, r.tax10 ?? "", r.tax8 ?? "", r.invoiceNo||"", r.payment||"",
+  const head = ["日付","種類","取引先","品目","納品内容","伝票番号","車番","出荷","着","打設箇所・納入場所","勘定科目","案件","税込金額","消費税10%","消費税8%","インボイス登録番号","支払方法","立替精算","状態","メモ"];
+  const rows = list.map(r => [r.date||"", r.kind||"", r.vendor||"", r.items||"", slipSummary(r), r.slipNo||"", r.truck||"", r.shipTime||"", r.arriveTime||"", r.place||"", r.category||"", rcProject(r), Number(r.total)||0, r.tax10 ?? "", r.tax8 ?? "", r.invoiceNo||"", r.payment||"",
     r.payment === "立替（個人）" ? (r.settled ? "精算済み" : "未精算") : "", r.status === "checked" ? "確認済み" : "未確認", r.memo||""]);
   const csv = "﻿" + [head, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n");
   try { await S.downloads.save({filename:"経費_" + S.khMonth + ".csv", data:csv}); }
@@ -2239,9 +2387,9 @@ function renderZairyo(){
   if (!S.mtTask){ box.replaceChildren(h("div",{class:"empty"}, h("strong",{text:"案件がありません"}), "ボードで案件カードを作ると、その案件の材料を管理できます。")); return; }
   if (!list.length){ box.replaceChildren(h("div",{class:"empty"}, h("strong",{text:"まだ材料がありません"}),
     ro ? "" : "「＋ 行を追加」で1行ずつ入力するか、「📷 数量表・図面から拾い出す」で写真から拾い出します。拾い出した行は「要確認」付きで入るので、数量と根拠を確かめてください。")); return; }
-  const H = ["材料名","規格","設計数量","単位","ロス%","必要数量","使用済み","単価","金額","使用予定日","仕入先","状態","発注日","納品予定日","図面番号","備考","知らせ",""];
+  const H = ["材料名","規格","設計数量","単位","ロス%","必要数量","納品済み","使用済み","単価","金額","使用予定日","仕入先","状態","発注日","納品予定日","図面番号","備考","知らせ",""];
   box.replaceChildren(h("table",{class:"tbl"},
-    h("thead",null, h("tr",null, H.map((x,i) => h("th",{class:[2,4,5,6,7,8].includes(i) ? "num" : null,text:x})))),
+    h("thead",null, h("tr",null, H.map((x,i) => h("th",{class:[2,4,5,6,7,8,9].includes(i) ? "num" : null,text:x})))),
     h("tbody",null, list.map(m => mtRow(m, ro)))));
   if (S.mtFocus){ const el = box.querySelector('[data-mid="'+S.mtFocus+'"] input'); if (el){ el.focus(); S.mtFocus = null; } }
 }
@@ -2283,7 +2431,8 @@ function mtRow(m, ro){
     else acts.push(h("button",{class:"btn ghost",type:"button",style:"color:var(--muted)",onclick(){ S.mtConfirm = m.id; render(); }},"削除"));
   }
   const used = usedQty(m.id), usedTd = h("td",{class:"num",title:"日報に記入された使用数量の合計",style: used && need && used > need ? "color:var(--danger);font-weight:700" : null,text: used ? String(used) : ""});
-  tr.append(inp("name","text",140), inp("spec","text",120), inp("qty","number",70), inp("unit","text",48), inp("loss","number",56), needTd, usedTd, inp("price","number",86), amtTd,
+  const got = deliveredQty(m.id), gotTd = h("td",{class:"num",title:"生コン・資材の伝票に書かれた納品数量の合計",style: got && need && got > need ? "color:var(--danger);font-weight:700" : null,text: got ? String(got) : ""});
+  tr.append(inp("name","text",140), inp("spec","text",120), inp("qty","number",70), inp("unit","text",48), inp("loss","number",56), needTd, gotTd, usedTd, inp("price","number",86), amtTd,
     inp("needDate","date",130), inp("supplier","text",110), h("td",null,st), inp("orderDate","date",130), inp("deliveryDate","date",130), inp("drawingNo","text",80), inp("memo","text",160),
     h("td",null, alerts.map(a => h("span",{class:"flag "+a.c,text:a.t}))), h("td",null, h("div",{style:"display:flex;gap:6px;flex-wrap:wrap;align-items:center"}, acts)));
   return tr;
@@ -2319,8 +2468,8 @@ async function mtScan(files){
 }
 function mtCsv(){
   const t = S.tasks.get(S.mtTask), list = mtList(S.mtTask);
-  const head = ["材料名","規格","設計数量","単位","ロス%","必要数量","使用済み","単価","金額","使用予定日","仕入先","状態","発注日","納品予定日","図面番号","備考","知らせ"];
-  const rows = list.map(m => { const c = mtCalc(m); return [m.name, m.spec, m.qty ?? "", m.unit, m.loss ?? "", c.need || "", usedQty(m.id) || "", m.price ?? "", c.amount || "", m.needDate||"", m.supplier, m.status, m.orderDate||"", m.deliveryDate||"", m.drawingNo, m.memo, mtAlerts(m).map(a => a.t).join(" / ")]; });
+  const head = ["材料名","規格","設計数量","単位","ロス%","必要数量","納品済み","使用済み","単価","金額","使用予定日","仕入先","状態","発注日","納品予定日","図面番号","備考","知らせ"];
+  const rows = list.map(m => { const c = mtCalc(m); return [m.name, m.spec, m.qty ?? "", m.unit, m.loss ?? "", c.need || "", deliveredQty(m.id) || "", usedQty(m.id) || "", m.price ?? "", c.amount || "", m.needDate||"", m.supplier, m.status, m.orderDate||"", m.deliveryDate||"", m.drawingNo, m.memo, mtAlerts(m).map(a => a.t).join(" / ")]; });
   saveFile("材料拾い出し・発注管理_" + ((t && (t.project || t.title)) || "案件") + ".csv", csvOf(head, rows));
 }
 
@@ -2872,7 +3021,7 @@ function renderOutbox(){
     h("ul",{class:"ob-list"}, items.map(it => h("li",null,
       obThumb(it) ? h("img",{src:obThumb(it),alt:""}) : null,
       h("div",{class:"t"},
-        h("div",{text:(it.kind === "receipt" ? "レシート" : "写真 " + it.blobs.length + "枚" + (it.phase ? "（" + PHASE_LABEL[it.phase] + "）" : "")) + "　" + taskLabel(S.tasks.get(it.taskId))}),
+        h("div",{text:(it.kind === "receipt" ? "伝票・レシート" : "写真 " + it.blobs.length + "枚" + (it.phase ? "（" + PHASE_LABEL[it.phase] + "）" : "")) + "　" + taskLabel(S.tasks.get(it.taskId))}),
         h("div",{class:"ai-note",text:fmtStamp(it.createdAt) + " に撮影" + (it.lastError ? "　／　" + it.lastError : "")})),
       h("button",{class:"btn ghost",type:"button",style:"color:var(--muted)",onclick(){
         if (S.obConfirm === it.id){ S.obConfirm = null; obDel(it.id).then(obRefresh); } else { S.obConfirm = it.id; render(); }
@@ -3004,7 +3153,7 @@ async function genbaReceipt(files){
   const list = [...files]; if (!list.length) return;
   S.gbBusy = true; render(); const st = $("gbStatus");
   try {
-    st.textContent = "レシートを準備中…";
+    st.textContent = "伝票を準備中…";
     const ids = []; let direct = 0;
     for (const f of list){
       const blob = await shrink(f);
@@ -3041,10 +3190,18 @@ function draftFor(date, taskId){
     if (mine.length){ crews = mine; from = "あなたの登録"; }
   }
   const prev = dailiesOf(taskId).find(d => d.date < date);
+  /* その日の生コン伝票を「使用材料」に入れる（打設した量＝使った量） */
+  const rmc = [];
+  for (const r of S.receipts.values()) if (r.kind === "生コン伝票" && r.taskId === taskId && r.date === date) for (const l of slipLines(r)){
+    const m = l.materialId && S.materials.get(l.materialId);
+    const name = m ? ((m.name||"") + (m.spec ? " " + m.spec : "")).trim() : [l.name, l.spec].filter(Boolean).join(" ");
+    const ex = rmc.find(x => x.name === name && x.unit === (l.unit||""));
+    if (ex) ex.qty = r2((Number(ex.qty)||0) + slipQty(l)); else rmc.push({name, qty: l.qty == null ? null : slipQty(l), unit:l.unit||"", materialId: m ? m.id : null});
+  }
   return {weather:"", temp:"", startTime: prev ? prev.startTime || "08:00" : "08:00", endTime: prev ? prev.endTime || "17:00" : "17:00", work:"",
     self: crews.filter(c => c.kind === "自社").map(c => ({name:c.name, count:1, note:c.trade||""})),
     partners: crews.filter(c => c.kind !== "自社").map(c => ({company:c.name, trade:c.trade||"", count:1, work:""})),
-    materials:[], machines: prev ? (prev.machines||[]).map(x => ({name:x.name, hours:null})) : [], safety:"", tomorrow:"", notes:"", _prefilled: crews.length ? from : ""};
+    materials:rmc, machines: prev ? (prev.machines||[]).map(x => ({name:x.name, hours:null})) : [], safety:"", tomorrow:"", notes:"", _prefilled: crews.length ? from : "", _rmc: rmc.length ? rmc.map(x => x.name + " " + (x.qty ?? "") + x.unit).join("、") : ""};
 }
 /* 書きかけは端末に自動で残す（電波が切れても、画面を閉じても消えない） */
 const npLsKey = k => "anken-np:" + k;
@@ -3131,7 +3288,10 @@ function renderNippo(){
   else if (!S.npTask){ box.replaceChildren(h("div",{class:"empty"}, h("strong",{text:"現場がありません"}), "「現場」タブかボードで現場（案件カード）を登録すると、日報を書けます。")); S.drKey = ""; }
   else {
     const doc = S.dailies.get(key), from = doc ? doc.updatedAt || "" : "";
-    if (S.drKey !== key || (!S.drDirty && from !== S.drFrom)){
+    /* 伝票があとから読み込まれたときも、まだ触っていない新しい日報なら生コンを入れ直す */
+    const rmcLate = !doc && !S.drDirty && S.drKey === key && S.dr && !(S.dr.materials||[]).length &&
+      [...S.receipts.values()].some(r => r.kind === "生コン伝票" && r.taskId === S.npTask && r.date === S.npDate && slipLines(r).length);
+    if (S.drKey !== key || (!S.drDirty && from !== S.drFrom) || rmcLate){
       const local = S.drKey !== key && !ro ? npRecall(key) : null;
       if (local){ S.dr = local.dr; S.drBase = local.base || draftFor(S.npDate, S.npTask); S.drFrom = local.baseAt || ""; S.drDirty = true; S.drRestored = local.at; }
       else { S.dr = draftFor(S.npDate, S.npTask); S.drBase = npClone(S.dr); S.drFrom = from; S.drDirty = false; S.drRestored = null; }
@@ -3242,6 +3402,7 @@ function nippoForm(ro, exists){
       h("span",{text:"保存していない書きかけ（" + fmtStamp(S.drRestored) + "）を戻しました。続きを書いて「日報を保存」を押してください。"}),
       ro ? null : h("button",{class:"btn",type:"button",onclick(){ npForget(S.drKey); S.drKey = ""; S.drDirty = false; S.drRestored = null; render(); }},"書きかけを捨てる")) : null,
     d._prefilled && !exists && !S.drRestored ? h("p",{class:"ai-note",style:"margin:0",text: d._prefilled === "手配表" ? "この日の手配表から、人工と協力業者を下書きしました。人数と作業内容を確認してください。" : "職人・協力会社の登録にあなたがつながっているので、人工に下書きしました。人数を確認してください。"}) : null,
+    d._rmc && !exists && !S.drRestored ? h("p",{class:"ai-note",style:"margin:0",text:"この日の生コン伝票から、使用材料に入れました（" + d._rmc + "）。数量を確認してください。"}) : null,
     !ro && prev ? h("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center"},
       h("button",{class:"btn",type:"button",onclick(){ npCopyPrev(prev); }},"前日（" + fmtDay(prev.date) + "）の内容を写す"),
       h("span",{class:"ai-note",text:"空いている欄に、人工・協力業者・重機・材料の品目と、前日の「明日の予定」を入れます"})) : null,
