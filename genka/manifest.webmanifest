@@ -1,0 +1,12 @@
+{
+  "name": "現場原価",
+  "short_name": "現場原価",
+  "description": "現場ごとの実行予算・原価（実行費）・予実対比・着地予想を管理する",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f7",
+  "theme_color": "#18324a",
+  "lang": "ja",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
