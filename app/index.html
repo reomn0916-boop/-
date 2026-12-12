@@ -1,4 +1,5 @@
 <title>案件ボード</title>
+<meta name="claude:search" content="建設・土木の会社向けの案件管理ボード。現場カードのカンバン、カレンダー、ガントチャート式の工程表、日報、材料の発注管理、職人の手配表、経費、現場報告ブック、部署間連絡をひとつにまとめた業務アプリ。工程表は横棒をドラッグして日程を動かし、手配人数や日報・材料の予定と並べて見られる。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -426,6 +427,77 @@ table.np-rows{min-width:460px}
 .g-today{position:absolute;top:0;bottom:0;width:2px;background:var(--danger)}
 @media (max-width:560px){.g-row{grid-template-columns:72px minmax(0,1fr) 52px;gap:6px}}
 
+/* ---------- 工程表（ガントチャート） ---------- */
+.sc-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.sc-tools select{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 10px;font-size:13px;max-width:100%;color:var(--ink)}
+.sc-tools .sp{margin-left:auto}
+#scTiles .tile .v{font-size:17px}
+@media (max-width:640px){#scTiles .tile .v{font-size:14px;white-space:normal}}
+.sc-panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;min-width:0;overflow:hidden}
+.sc-note{font-size:12px;color:var(--muted);padding:8px 12px;border-top:1px solid var(--line);display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.sc-wrap{overflow:auto;max-height:calc(100vh - 230px);min-height:200px;-webkit-overflow-scrolling:touch;--lw:300px;--hh:46px}
+@media (max-width:640px){.sc-wrap{--lw:132px;max-height:none}}
+.sc-grid{position:relative;min-width:100%}
+.sc-row{display:flex;min-height:34px;position:relative;z-index:1}
+.sc-row + .sc-row{border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.sc-left{position:sticky;left:0;z-index:3;flex:none;width:var(--lw);background:var(--surface);border-right:1px solid var(--line);display:flex;align-items:center;gap:6px;padding:4px 8px;min-width:0;font-size:12.5px}
+.sc-left .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:0;background:transparent;padding:2px 0;font-weight:500;color:var(--ink)}
+.sc-left button.nm:hover{color:var(--accent);text-decoration:underline}
+.sc-left .pd{font-family:var(--f-mono);font-size:11px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.sc-left .pg{font-family:var(--f-mono);font-size:11.5px;width:38px;text-align:right;font-variant-numeric:tabular-nums}
+.sc-left .sw{width:8px;height:8px;border-radius:2px;flex:none;background:var(--c)}
+@media (max-width:640px){.sc-left .pd{display:none}}
+.sc-track{position:relative;flex:none}
+.sc-hd{position:sticky;top:0;z-index:4;background:var(--surface);border-bottom:1px solid var(--line);height:var(--hh)}
+.sc-hd .sc-left{z-index:5;font-size:11.5px;color:var(--muted);align-items:flex-end;padding-bottom:6px}
+.sc-hd .sc-track{height:var(--hh);background:var(--surface)}
+.sc-mon{position:absolute;top:0;height:20px;font-size:11.5px;font-weight:700;padding-left:4px;border-left:1px solid var(--line);white-space:nowrap;overflow:hidden;line-height:20px}
+.sc-day{position:absolute;top:20px;height:26px;font-size:10px;line-height:1.1;text-align:center;color:var(--muted);font-family:var(--f-mono);display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.sc-day.sun{color:var(--danger)} .sc-day.sat{color:var(--s-doing)}
+.sc-day.today{background:var(--danger);color:#fff;border-radius:3px}
+.sc-ov{position:absolute;top:var(--hh);bottom:0;z-index:0;pointer-events:none}
+.sc-off{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--sunken) 70%,transparent)}
+.sc-vl{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed var(--line)}
+.sc-today{position:absolute;top:0;bottom:0;width:2px;background:var(--danger);opacity:.8}
+.sc-due{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--accent)}
+.sc-bar{position:absolute;top:6px;height:22px;border-radius:5px;background:color-mix(in srgb,var(--c) 28%,var(--surface));border:1px solid var(--c);overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.sc-bar.ro{cursor:pointer}
+.sc-bar .fill{position:absolute;left:0;top:0;bottom:0;background:var(--c);opacity:.85}
+.sc-bar .lb{position:relative;font-size:11px;line-height:20px;padding:0 6px;white-space:nowrap;color:var(--ink);font-weight:500;pointer-events:none}
+.sc-bar .hd{position:absolute;top:0;bottom:0;width:9px;cursor:ew-resize}
+.sc-bar .hd.l{left:0} .sc-bar .hd.r{right:0}
+.sc-bar.late{box-shadow:0 0 0 2px var(--danger)}
+.sc-bar.drag{opacity:.75;cursor:grabbing;z-index:2}
+.sc-act{position:absolute;top:29px;height:4px;border-radius:2px;background:var(--ink);opacity:.7;pointer-events:none}
+.sc-act.late{background:var(--danger);opacity:1}
+.sc-ms{position:absolute;top:8px;width:16px;height:16px;transform:rotate(45deg);background:var(--c);border:2px solid var(--surface);box-shadow:0 0 0 1px var(--c);cursor:pointer;touch-action:none}
+.sc-after{position:absolute;top:8px;font-size:11px;color:var(--muted);white-space:nowrap;pointer-events:none}
+.sc-link .sc-left{background:var(--bg);color:var(--muted);font-size:11.5px}
+.sc-link .sc-track{min-height:26px}
+.sc-cnt{position:absolute;top:4px;height:18px;font-size:10.5px;font-family:var(--f-mono);text-align:center;line-height:18px;border-radius:3px;background:color-mix(in srgb,var(--s-doing) 18%,transparent);color:var(--s-doing);cursor:pointer;border:0;padding:0}
+.sc-cnt.short{background:var(--danger);color:#fff}
+.sc-cnt.need{background:transparent;border:1px dashed var(--danger);color:var(--danger)}
+.sc-dot{position:absolute;top:6px;width:14px;height:14px;margin-left:-7px;border-radius:50%;border:0;padding:0;cursor:pointer;font-size:9px;line-height:14px;text-align:center;color:#fff;background:var(--s-done)}
+.sc-dot.mat{border-radius:2px;background:var(--s-review)}
+.sc-dot.mat.bad{background:var(--danger)}
+.sc-site .sc-bar{top:5px;height:24px;cursor:pointer}
+.sc-seg{position:absolute;top:31px;height:3px;border-radius:2px;background:var(--c);opacity:.8;pointer-events:none}
+.sc-tip{position:fixed;z-index:90;pointer-events:none;background:var(--ink);color:var(--surface);font-size:12px;padding:4px 8px;border-radius:6px;white-space:nowrap}
+.sc-empty{padding:28px 20px;text-align:center;color:var(--muted)}
+.sc-empty strong{display:block;color:var(--ink);font-family:var(--f-head);font-size:16px;margin-bottom:6px}
+.sc-ed{height:auto;max-height:92vh;width:min(560px,100%)}
+.sc-ed .bd{padding:12px 16px 16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;overflow:auto}
+.sc-ed label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);min-width:0}
+.sc-ed label.w{grid-column:1/-1}
+.sc-ed input,.sc-ed select,.sc-ed textarea{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:7px;padding:7px 9px;width:100%;min-width:0;font-size:14px}
+.sc-ed textarea{min-height:56px;resize:vertical}
+.sc-ed input[type=checkbox]{width:auto;flex:none}
+.sc-ed .row{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sc-ed .ft{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;border-top:1px solid var(--line);padding-top:10px}
+.sc-sw{width:26px;height:26px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line);background:var(--c);padding:0}
+.sc-sw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink)}
+@media (max-width:520px){.sc-ed .bd{grid-template-columns:minmax(0,1fr)}}
+
 /* ---------- drawer ---------- */
 .scrim{position:fixed;inset:0;background:rgba(10,14,12,.38);z-index:40}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:min(540px,100%);z-index:41;background:var(--surface);box-shadow:-8px 0 30px rgba(0,0,0,.18);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-right:env(safe-area-inset-right,0px)}
@@ -492,6 +564,7 @@ table.np-rows{min-width:460px}
       <a href="#nippo" id="tab-nippo">日報</a>
       <a href="#board" id="tab-board">ボード</a>
       <a href="#calendar" id="tab-calendar">カレンダー</a>
+      <a href="#koutei" id="tab-koutei">工程</a>
       <a href="#zairyo" id="tab-zairyo">材料</a>
       <a href="#tehai" id="tab-tehai">手配</a>
       <a href="#keihi" id="tab-keihi">経費</a>
@@ -558,6 +631,13 @@ table.np-rows{min-width:460px}
     </div>
     <div class="cal" id="cal"></div>
     <div class="daylist" id="daylist" hidden></div>
+  </section>
+  <section id="view-koutei" hidden>
+    <div class="cal-head"><h2>工程表</h2></div>
+    <div id="scTools"></div>
+    <div class="tiles" id="scTiles"></div>
+    <div id="scFix"></div>
+    <div id="scChart"></div>
   </section>
   <section id="view-zairyo" hidden>
     <div class="cal-head"><h2>材料の拾い出し・発注管理</h2></div>
@@ -668,7 +748,7 @@ const STATUSES = [
 ];
 const SMAP = Object.fromEntries(STATUSES.map(s => [s.id, s]));
 const WD = ["日","月","火","水","木","金","土"];
-const VIEWS = ["today","genba","nippo","board","calendar","zairyo","tehai","keihi","houkoku","renraku","shiryo"];
+const VIEWS = ["today","genba","nippo","board","calendar","koutei","zairyo","tehai","keihi","houkoku","renraku","shiryo"];
 const $ = id => document.getElementById(id);
 const blobUrl = id => /^https?:/.test(String(id)) ? id : "/_blob/" + id;
 const LIMITED_VIEWS = ["today","genba","nippo"];
@@ -721,6 +801,7 @@ const S = {
   drBase:null, drRestored:null, rcAiBusy:false,
   books:new Map(), hkTask:"", bk:null, bkKey:"", bkDirty:false, bkFrom:"", hkOpen:-1, hkPhotos:null, hkPhotosFor:"", hkPick:null, hkExportFix:-1, hkBusy:false,
   dailies:new Map(), npDate:"", npTask:"", dr:null, drKey:"", drDirty:false, drFrom:"", npDel:false,
+  schedules:new Map(), scTask:"", scMode:"site", scScale:"day", scUndo:[], scDrag:false, scKeepScroll:"",
 };
 try {
   const g = JSON.parse(localStorage.getItem("anken-gbtask") || "null");
@@ -812,6 +893,7 @@ function projectNames(){ return [...new Set([...S.tasks.values()].map(t => (t.pr
 /* ---------- render ---------- */
 function render(){
   if (S.dragging){ S.deferred = true; return; }
+  if (S.scDrag && S.view === "koutei") return;
   for (const v of VIEWS){ $("tab-"+v).setAttribute("aria-current", S.view === v ? "page" : "false"); $("view-"+v).hidden = S.view !== v; $("tab-"+v).hidden = S.limited && !LIMITED_VIEWS.includes(v); }
   const rk = S.view !== "board" && S.view !== "calendar";
   $("newBtn").hidden = !S.canWrite || !db || rk;
@@ -832,7 +914,7 @@ function render(){
   const vis = visibleTasks();
   $("count").textContent = S.tasks.size ? vis.length+" / "+S.tasks.size+" 件" : "";
   if (rk) $("count").textContent = "";
-  ({today:renderToday, genba:renderGenba, nippo:renderNippo, houkoku:renderHoukoku, board:() => renderBoard(vis), calendar:() => renderCalendar(vis), zairyo:renderZairyo, tehai:renderTehai, keihi:renderKeihi, renraku:renderRenraku, shiryo:renderShiryo})[S.view]();
+  ({today:renderToday, genba:renderGenba, nippo:renderNippo, houkoku:renderHoukoku, board:() => renderBoard(vis), calendar:() => renderCalendar(vis), koutei:renderKoutei, zairyo:renderZairyo, tehai:renderTehai, keihi:renderKeihi, renraku:renderRenraku, shiryo:renderShiryo})[S.view]();
   renderDrawer();
 }
 
@@ -1129,6 +1211,10 @@ function renderDrawer(){
       h("span",{class:"lb"},"工期"), h("div",{class:"daterow"}, start, h("span",{class:"muted"},"〜"), due),
       (span || di) ? h("span") : null,
       (span || di) ? h("div",{class:"meta"}, span && span > 0 ? h("span",{text:span+"日間"}) : null, di && di.cls ? h("span",{class:"due "+di.cls,text:di.txt}) : null) : null,
+      h("span",{class:"lb"},"工程"), (() => { const sc = scSummary(t.id); return h("div",{class:"meta"},
+        h("span",{text: sc ? sc.items.length + "工種 · 実績 " + sc.prog + "%／予定 " + sc.plan + "%" : "工程表はまだありません"}),
+        sc && sc.late.length ? h("span",{class:"due over",text:"遅れ " + sc.late.length}) : null,
+        h("button",{class:"link",type:"button",onclick(){ const id = t.id; closeTask(); goTo("#koutei", () => { S.scMode = "site"; S.scTask = id; }); }}, sc ? "工程表を開く" : "工程表を作る")); })(),
       h("label",{for:"fBudget"},"予算（円）"), budgetIn,
       h("label",{for:"fNeed"},"必要人工（人/日）"), needIn,
       h("label",{for:"fDesc"},"メモ"), desc
@@ -1917,8 +2003,20 @@ async function patchDoc(path, data){
 }
 async function saveFile(filename, data){
   if (!S.downloads){ toast("この表示ではファイルを保存できません"); return; }
-  try { await S.downloads.save({filename, data}); }
-  catch(e){ if (e && e.code !== "declined") toast("ファイルを保存できませんでした"); }
+  try { await S.downloads.save({filename, data}); return true; }
+  catch(e){ if (e && e.code !== "declined") toast("ファイルを保存できませんでした"); return false; }
+}
+/* 現場原価（genka/）へ渡すファイル：この案件の経費と日報の人工。現場原価の「案件ボードから取り込む」で読む */
+async function genkaExport(t){
+  const num = v => (v === null || v === undefined || v === "") ? null : Number(v);
+  const receipts = [...S.receipts.values()].filter(r => r.taskId === t.id).map(r => ({id:r.id, date:r.date||"", kind:r.kind||"", vendor:r.vendor||"", items:r.items||"",
+    category:r.category||"", total:Number(r.total)||0, tax10:num(r.tax10), tax8:num(r.tax8), status:r.status||"", memo:r.memo||""}));
+  const dailies = dailiesOf(t.id).map(d => ({id:d.id, date:d.date||"",
+    self:(d.self||[]).map(x => ({name:x.name||"", count:Number(x.count)||0})),
+    partners:(d.partners||[]).map(x => ({company:x.company||"", trade:x.trade||"", count:Number(x.count)||0}))}));
+  const data = {format:"genka-link", version:1, exportedAt:new Date().toISOString(),
+    site:{srcId:t.id, name:taskLabel(t), title:t.title||"", project:t.project||"", start:t.start||"", end:t.due||"", budget:t.budget ?? null}, receipts, dailies};
+  if (await saveFile("現場原価_" + (t.title||"案件") + "_" + todayYmd() + ".json", JSON.stringify(data, null, 1))) toast("経費 " + receipts.length + " 件・日報 " + dailies.length + " 日分を書き出しました。現場原価の「案件ボードから取り込む」で読み込みます");
 }
 async function createRequest(data){
   const now = new Date().toISOString(), ref = db.collection("requests").doc();
@@ -2265,6 +2363,7 @@ function extraSection(t, ro){
       h("button",{class:"btn",type:"button",onclick(){ S.hkTask = t.id; closeTask(); goTo("#houkoku"); }},"現場報告ブック"),
       h("button",{class:"btn",type:"button",onclick(){ S.npTask = t.id; S.npPicked = true; S.npDate = todayYmd(); closeTask(); goTo("#nippo"); }},"日報（"+[...S.dailies.values()].filter(d => d.taskId === t.id).length+"件）"),
       h("button",{class:"btn",type:"button",onclick(){ S.mtTask = t.id; closeTask(); location.hash = "#zairyo"; route(); }},"材料の発注管理を開く"),
+      S.downloads && !S.limited ? h("button",{class:"btn",type:"button",title:"この案件の経費と日報の人工を、現場原価アプリへ渡すファイルにします",onclick(){ genkaExport(t); }},"現場原価へ書き出す") : null,
       S.downloads && photoCount ? h("button",{class:"btn",type:"button",onclick(){ exportAlbum(t, this); }},"写真帳を書き出す（"+photoCount+"枚）") : null,
       t.karte ? h("button",{class:"btn",type:"button",onclick(){ showModal("工事カルテ："+(t.title||""), t.karte, "工事カルテ_"+(t.title||"案件")+".md"); }},"工事カルテを見る") : null,
       !ro && S.sample ? h("button",{class:"btn ai",type:"button",onclick(){ makeKarte(t, this); }}, t.karte ? "カルテを作り直す" : "工事カルテを作る") : null));
@@ -2347,6 +2446,8 @@ function cardChips(t){
   if ([...S.materials.values()].some(m => m.taskId === t.id && mtAlerts(m).some(a => a.t.startsWith("納品")))) out.push(h("span",{class:"chip bad",text:"納品の問題"}));
   const reqs = [...S.reqs.values()].filter(r => r.taskId === t.id && r.status !== "done");
   if (reqs.length) out.push(h("span",{class:"chip"+(reqs.some(r => r.due && r.due < todayYmd()) ? " bad" : ""),title:"未完了の依頼",text:"依頼 "+reqs.length}));
+  const sc = scSummary(t.id);
+  if (sc && t.status !== "done") out.push(h("span",{class:"chip" + (sc.late.length ? " bad" : sc.prog < sc.plan - 10 ? " warn" : ""),title:"工程表の進み（実績／予定）",text:(sc.late.length ? "工程遅れ " : "工程 ") + sc.prog + "%"}));
   const today = todayYmd(), crew = [...S.assign.values()].filter(a => a.taskId === t.id && a.date === today && S.crews.has(a.crewId)).length;
   if (crew) out.push(h("span",{class:"chip",title:"今日の手配",text:"今日 "+crew+"人"}));
   return out.length ? h("div",{class:"chips"}, out) : null;
@@ -2404,6 +2505,13 @@ function renderToday(){
       return li((c.name||"")+" → "+taskLabel(t), c.trade || c.kind || "", () => t ? openTask(t.id) : goTo("#tehai")); })) :
       h("p",{class:"td-hint",text:"今日の手配は登録されていません。"}),
     S.limited ? null : h("button",{class:"link td-more",type:"button",onclick(){ goTo("#tehai"); }},"手配表を開く")));
+  const scNow = [], scLate = [];
+  for (const t of S.tasks.values()){ if (t.status === "done") continue;
+    for (const it of scItems(t.id)) if (it.name && it.ps && it.pe){ const j = hkJudge(it); if (j === "遅れ") scLate.push({t, it}); else if (j !== "完了" && it.ps <= today && today <= it.pe) scNow.push({t, it}); } }
+  if (!S.limited && (scNow.length || scLate.length)) kids.push(panel("今日の工程", [scNow.length ? "今日 " + scNow.length + "工種" : "", scLate.length ? "遅れ " + scLate.length : ""].filter(Boolean).join(" · "),
+    h("ul",{class:"td-list"}, [...scLate, ...scNow].slice(0, 8).map(({t, it}) => li(it.name, taskLabel(t) + " · " + fmtDay(it.ps).replace(/\(.\)/,"") + "〜" + fmtDay(it.pe).replace(/\(.\)/,"") + " · " + Math.round(scDone(it) * 100) + "%",
+      () => goTo("#koutei", () => { S.scMode = "site"; S.scTask = t.id; }), hkJudge(it) === "遅れ" ? h("span",{class:"flag bad",text:"遅れ"}) : null))),
+    h("button",{class:"link td-more",type:"button",onclick(){ goTo("#koutei", () => { S.scMode = "all"; }); }},"全現場の工程を見る")));
   const siteToday = [...new Set(asg.map(a => a.taskId))].filter(id => S.tasks.has(id));
   const npMissing = siteToday.filter(id => !S.dailies.has(today + "_" + id));
   kids.push(panel("今日の日報", npMissing.length ? "未記入 " + npMissing.length + "件" : "",
@@ -2936,6 +3044,592 @@ function npCsv(){
   saveFile("日報_" + ((t && (t.project || t.title)) || "現場") + ".csv", csvOf(head, rows));
 }
 
+/* ---------- 工程表（ガントチャート） ---------- */
+// 現場（案件カード）ごとに schedules/{カードID} の1件に工種を持つ。工種の形は報告ブックの工程（name・ps・pe・as・ae・prog）と同じ。
+const SC_HOLI = [["sun","日曜休み"],["satsun","土日休み"],["none","休みなし"]];
+const SC_COLORS = ["#2E6BAE","#2C8553","#A9790F","#8A4FB5","#C24E1C","#0F8A8A","#B3261E","#76807A"];
+const SC_SCALES = [["day","日",24],["week","週",9],["month","月",3]];
+const SC_TPL = [
+  {name:"舗装工事", items:[["準備工",2],["舗装版切断・撤去",3],["路盤工",4],["表層工",2],["区画線工",1],["片付け・清掃",1]]},
+  {name:"側溝・排水工事", items:[["準備工",2],["掘削工",4],["基礎工",3],["側溝布設工",6],["埋戻し工",3],["舗装復旧工",2],["片付け・清掃",1]]},
+  {name:"伐採工事", items:[["準備工（安全施設）",1],["伐採工",5],["伐根・抜根処理",3],["枝葉・幹材の処分運搬",3],["整地",2],["片付け・清掃",1]]},
+  {name:"外構工事", items:[["準備工",2],["土工",4],["構造物工（ブロック・擁壁）",8],["舗装工",4],["植栽工",3],["片付け・清掃",1]]},
+  {name:"解体工事", items:[["準備工（養生・仮設）",3],["内装解体",4],["本体解体",6],["基礎撤去",3],["整地・片付け",2]]},
+  {name:"汎用（最小）", items:[["準備工",2],["本体工事",10],["仕上げ",3],["検査",1],["片付け",1]]},
+];
+const scId = () => "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function addDays(s, n){ const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); }
+function scDoc(taskId){ return (taskId && S.schedules.get(taskId)) || null; }
+function scItems(taskId){ const d = scDoc(taskId); return d && Array.isArray(d.items) ? d.items : []; }
+function scHoli(taskId){ const d = scDoc(taskId); return (d && d.holi) || "sun"; }
+function scIsOff(day, holi){ const w = parseYmd(day).getDay(); return holi === "satsun" ? (w === 0 || w === 6) : holi === "sun" ? w === 0 : false; }
+function scNextWork(day, holi){ let d = day; for (let i = 0; i < 7 && scIsOff(d, holi); i++) d = addDays(d, 1); return d; }
+function scDays(it){ return it.ps && it.pe ? daysBetween(it.ps, it.pe) + 1 : 0; }
+function scWorkDays(it, holi){ let n = 0; if (!it.ps || !it.pe) return 0; for (let d = it.ps; d <= it.pe; d = addDays(d, 1)) if (!scIsOff(d, holi)) n++; return n; }
+function scDone(it){ return it.ae ? 1 : (hkPct(it.prog) || 0) / 100; }
+function scSorted(items){ return [...items].sort((a,b) => (a.ps||"9999").localeCompare(b.ps||"9999") || (a.order||0) - (b.order||0)); }
+function scSummary(taskId){
+  const items = scItems(taskId).filter(it => it.name && it.ps && it.pe);
+  if (!items.length) return null;
+  let w = 0, done = 0, plan = 0;
+  for (const it of items){ const d = Math.max(1, scDays(it)); w += d; done += d * scDone(it); plan += d * (it.ae ? 1 : hkPlanned(it)); }
+  const from = items.map(i => i.ps).sort()[0], to = items.map(i => i.pe).sort().reverse()[0];
+  return {items, prog:Math.round(done / w * 100), plan:Math.round(plan / w * 100), late:items.filter(it => hkJudge(it) === "遅れ"), from, to};
+}
+// 先行作業が終わった翌日（休みは飛ばす）より前に始まっている工種を後ろへずらす。tight のときは先行の翌日にぴったり詰める
+function scReflow(items, holi, tight){
+  const byId = new Map(items.map(i => [i.id, i]));
+  for (let pass = 0; pass <= items.length; pass++){
+    let moved = false;
+    for (const it of items){
+      const p = it.dep && byId.get(it.dep);
+      if (!p || !p.pe || !it.ps || it.as) continue;   // 始まった工種は動かさない
+      const min = scNextWork(addDays(p.pe, 1), holi);
+      if (it.ps < min || (tight && it.ps > min)){ const len = Math.max(1, scDays(it)); it.ps = min; it.pe = addDays(min, len - 1); moved = true; }
+    }
+    if (!moved) break;
+  }
+}
+function scDependsOn(items, id, target){  // id の工種が（さかのぼって）target に続いているか
+  const byId = new Map(items.map(i => [i.id, i])); let cur = byId.get(id), n = 0;
+  while (cur && cur.dep && n++ < items.length){ if (cur.dep === target) return true; cur = byId.get(cur.dep); }
+  return false;
+}
+async function scWrite(taskId, mutate, msg, opts){
+  if (!db || !taskId) return false;
+  const cur = scDoc(taskId) || {}, before = npClone(cur.items || []), items = npClone(cur.items || []);
+  let holi = cur.holi || "sun";
+  const r = mutate(items);
+  if (r === false) return false;
+  if (r && r.holi) holi = r.holi;
+  scReflow(items, holi, opts && opts.tight);
+  if (!(opts && opts.noUndo)){ S.scUndo.push({taskId, items:before, holi:cur.holi || "sun"}); if (S.scUndo.length > 30) S.scUndo.shift(); }
+  const body = {taskId, items, holi, updatedAt:new Date().toISOString(), updatedBy:S.myId};
+  S.schedules.set(taskId, {id:taskId, ...body}); render();
+  try { await withRetry(() => db.doc("schedules/" + taskId).set(body)); if (msg) toast(msg); return true; }
+  catch(e){ writeError(e); return false; }
+}
+function scUndoLast(){
+  for (let i = S.scUndo.length - 1; i >= 0; i--) if (S.scUndo[i].taskId === S.scTask){
+    const u = S.scUndo.splice(i, 1)[0];
+    scWrite(u.taskId, items => { items.splice(0, items.length, ...u.items); return {holi:u.holi}; }, "ひとつ前に戻しました", {noUndo:true});
+    return;
+  }
+  toast("戻せる変更はありません");
+}
+function scStartDefault(t, holi){
+  const items = scItems(t && t.id).filter(i => i.pe);
+  const last = items.map(i => i.pe).sort().reverse()[0];
+  return scNextWork(last ? addDays(last, 1) : (t && t.start) || todayYmd(), holi);
+}
+function scAppend(taskId, rows, msg){  // rows: [[名前, 日数, 先行の番号(この中の0始まり) or null]]
+  const t = S.tasks.get(taskId), holi = scHoli(taskId);
+  return scWrite(taskId, items => {
+    let start = scStartDefault(t, holi), prevId = scSorted(items.filter(i => i.pe)).slice(-1).map(i => i.id)[0] || null;
+    const made = [], order = items.reduce((a, i) => Math.max(a, i.order || 0), 0);
+    rows.forEach(([name, days, after], k) => {
+      const n = Math.max(1, Math.round(Number(days) || 1));
+      const dep = after == null ? (k === 0 ? prevId : made[k - 1].id) : (made[after] ? made[after].id : null);
+      const it = {id:scId(), name:String(name || "").slice(0, 40), ps:start, pe:addDays(start, n - 1), as:"", ae:"", prog:0, dep, color:SC_COLORS[(items.length + k) % SC_COLORS.length], order:order + (k + 1) * 1000};
+      made.push(it); items.push(it);
+      start = scNextWork(addDays(it.pe, 1), holi);
+    });
+  }, msg);
+}
+
+/* 画面 */
+function renderKoutei(){
+  const ro = !S.canWrite || !db, tasks = sortedTasks(S.scTask);
+  if (!S.scTask || !S.tasks.has(S.scTask)) S.scTask = (tasks.find(t => t.assignee === S.myId && scItems(t.id).length) || tasks.find(t => scItems(t.id).length) || tasks[0] || {}).id || "";
+  const site = S.scMode === "site";
+  const sel = h("select",{id:"scTaskSel","aria-label":"現場",onchange(){ S.scTask = this.value; render(); }},
+    tasks.length ? tasks.map(t => h("option",{value:t.id}, taskLabel(t))) : h("option",{value:""},"現場がありません"));
+  sel.value = S.scTask;
+  const chip = (on, label, fn, title) => h("button",{type:"button",class:"pchip sm","aria-pressed":String(on),title:title || null,onclick:fn}, label);
+  const tplSel = h("select",{"aria-label":"工種のひな形を入れる",onchange(){ const tp = SC_TPL[Number(this.value)]; this.value = ""; if (!tp) return; scAppend(S.scTask, tp.items.map(([n, d]) => [n, d, null]), "「" + tp.name + "」の工種を " + tp.items.length + " 件入れました。日数をドラッグで直してください"); }},
+    h("option",{value:""},"ひな形から入れる…"), SC_TPL.map((tp, i) => h("option",{value:String(i)}, tp.name + "（" + tp.items.length + "工種）")));
+  const holiSel = h("select",{"aria-label":"休みの日",title:"休みの日は灰色になり、工種の自動の並べ替えで飛ばします",onchange(){ const v = this.value; scWrite(S.scTask, () => ({holi:v}), "休みの日を「" + SC_HOLI.find(x => x[0] === v)[1] + "」にしました"); }},
+    SC_HOLI.map(([v, l]) => h("option",{value:v}, l)));
+  holiSel.value = scHoli(S.scTask);
+  const t = S.tasks.get(S.scTask), items = scItems(S.scTask), sum = scSummary(S.scTask);
+  const tools = [
+    h("div",{class:"chipbar"}, chip(site, "現場ごと", () => { S.scMode = "site"; render(); }), chip(!site, "全現場", () => { S.scMode = "all"; render(); }, "工期中の現場を並べて見る")),
+    site ? sel : null,
+    h("div",{class:"chipbar"}, SC_SCALES.map(([k, l]) => chip(S.scScale === k, l, () => { S.scScale = k; render(); }, "1マス＝1" + l))),
+  ];
+  const acts = site && S.scTask ? [
+    ro ? null : h("button",{class:"btn primary",type:"button",onclick(){ scOpenEditor(null); }},"＋ 工種"),
+    ro ? null : tplSel,
+    !ro && S.sample ? h("button",{class:"btn ai",type:"button",id:"scAiBtn",onclick(){ scAiDraft(this); }},"AIで工程を下書き") : null,
+    ro ? null : holiSel,
+    !ro && S.scUndo.some(u => u.taskId === S.scTask) ? h("button",{class:"btn",type:"button",onclick:scUndoLast},"↶ 元に戻す") : null,
+    h("span",{class:"sp"}),
+    !ro && items.length ? h("button",{class:"btn",type:"button",title:"日報の作業内容に工種名が書かれた日を、実績の開始日として入れます",onclick:scFromDailies},"日報から実績を入れる") : null,
+    !ro && items.length ? h("button",{class:"btn",type:"button",title:"報告タブ（現場報告ブック）の「工程進捗」を、この工程表で置き換えます",onclick:scToBook},"報告ブックに反映") : null,
+    items.length && S.downloads ? h("button",{class:"btn",type:"button",id:"scXlsx",onclick(){ scExcel(this); }},"Excel") : null,
+    items.length && S.downloads ? h("button",{class:"btn",type:"button",onclick:scCsv},"CSV") : null,
+  ] : [];
+  $("scTools").replaceChildren(h("div",{class:"sc-tools"}, tools), acts.length ? h("div",{class:"sc-tools"}, acts) : "");
+  // 集計
+  const tile = (k, v, warn, sub) => h("div",{class:"tile" + (warn ? " warn" : "")}, h("div",{class:"k",text:k}), h("div",{class:"v",text:v}), sub ? h("div",{class:"ai-note",text:sub}) : null);
+  if (site && t){
+    const over = sum && t.due && sum.to > t.due ? daysBetween(t.due, sum.to) : 0;
+    const fit = sum && (sum.from !== t.start || sum.to !== t.due);
+    $("scTiles").replaceChildren(
+      tile("工期（カード）", t.start || t.due ? (t.start ? fmtDay(t.start) : "未定") + "〜" + (t.due ? fmtDay(t.due) : "未定") : "未設定", !t.start || !t.due,
+        !ro && fit ? null : t.start && t.due ? (daysBetween(t.start, t.due) + 1) + "日間" : "カードの詳細で入れられます"),
+      tile("工程の期間", sum ? fmtDay(sum.from) + "〜" + fmtDay(sum.to) : "—", over > 0, over > 0 ? "工期を " + over + "日 超えています" : sum ? (daysBetween(sum.from, sum.to) + 1) + "日間" : "工種がまだありません"),
+      tile("進み具合（実績／予定）", sum ? sum.prog + "% ／ " + sum.plan + "%" : "—", sum && sum.prog < sum.plan - 10),
+      tile("遅れている工種", sum ? sum.late.length + " 件" : "—", sum && sum.late.length > 0, sum && sum.late.length ? sum.late.map(i => i.name).join("・") : null));
+    const fixBtn = !ro && sum && fit ? h("button",{class:"link",type:"button",style:"margin:-6px 0 10px",onclick(){ patchTask(t.id, {start:sum.from, due:sum.to}); toast("カードの工期を " + fmtDay(sum.from) + "〜" + fmtDay(sum.to) + " にしました"); }},
+      "カードの工期を工程表に合わせる（" + fmtDay(sum.from) + "〜" + fmtDay(sum.to) + "）") : null;
+    $("scFix").replaceChildren(fixBtn || "");
+  } else { $("scTiles").replaceChildren(); $("scFix").replaceChildren(); }
+  if (S.scDrag) return;   // ドラッグ中は描き直さない
+  const box = $("scChart"), keep = box.querySelector(".sc-wrap"), sx = keep ? keep.scrollLeft : null, sy = keep ? keep.scrollTop : 0;
+  if (site){
+    if (!S.scTask){ box.replaceChildren(h("div",{class:"sc-empty"}, h("strong",{text:"現場がありません"}), "ボードか「現場」タブで現場（案件カード）を登録すると、工程表を作れます。")); return; }
+    if (!items.length){
+      const bk = S.books.get(S.scTask), bkRows = bk && Array.isArray(bk.schedule) ? bk.schedule.filter(r => r.name) : [];
+      box.replaceChildren(h("div",{class:"sc-empty"}, h("strong",{text:"まだ工種がありません"}),
+        ro ? "編集権限のあるメンバーが工種を入れると、ここに工程表が出ます。" : "「＋ 工種」で1つずつ入れるか、「ひな形から入れる」で工事の種類を選ぶと、カードの開始日から順に並びます。棒をドラッグすると日程を動かせます。",
+        !ro && bkRows.length ? h("div",{style:"margin-top:12px"}, h("button",{class:"btn",type:"button",onclick(){ scFromBook(bkRows); }},"報告ブックの工程（" + bkRows.length + "工種）を読み込む")) : null));
+      return;
+    }
+    box.replaceChildren(scSiteChart(t, ro));
+  } else box.replaceChildren(scAllChart());
+  const wrap = box.querySelector(".sc-wrap");
+  if (wrap){
+    if (sx != null && S.scKeepScroll === (site ? S.scTask : "all") + S.scScale){ wrap.scrollLeft = sx; wrap.scrollTop = sy; }
+    else { const x = Number(wrap.dataset.todayX); if (x >= 0) wrap.scrollLeft = Math.max(0, x - 120); }
+    S.scKeepScroll = (site ? S.scTask : "all") + S.scScale;
+  }
+}
+function scCrewCount(taskId){  // 日付 → 手配人数（taskId なしは全現場）
+  const m = new Map();
+  for (const a of S.assign.values()) if (S.crews.has(a.crewId) && (!taskId || a.taskId === taskId)) m.set(a.date, (m.get(a.date) || 0) + 1);
+  return m;
+}
+function scDayW(){ return (SC_SCALES.find(s => s[0] === S.scScale) || SC_SCALES[0])[2]; }
+function scFrame(from, to, holi, opts){  // 見出し（月・日）と、休み・今日・工期末の線
+  const dw = scDayW(), n = daysBetween(from, to) + 1, today = todayYmd(), W = n * dw;
+  const x = d => daysBetween(from, d) * dw;
+  const mons = [], days = [], ov = [];
+  for (let i = 0; i < n; i++){
+    const d = addDays(from, i), dt = parseYmd(d), wd = dt.getDay();
+    if (i === 0 || dt.getDate() === 1){
+      const end = Math.min(n, i + new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate() - dt.getDate() + 1);
+      mons.push(h("span",{class:"sc-mon",style:"left:" + (i * dw) + "px;width:" + ((end - i) * dw) + "px",text:(S.scScale === "month" ? "" : dt.getFullYear() + "年") + (dt.getMonth() + 1) + "月"}));
+      if (i) ov.push(h("i",{class:"sc-vl",style:"left:" + (i * dw) + "px"}));
+    }
+    if (S.scScale === "day") days.push(h("span",{class:"sc-day" + (wd === 0 ? " sun" : wd === 6 ? " sat" : "") + (d === today ? " today" : ""),style:"left:" + (i * dw) + "px;width:" + dw + "px"}, h("b",{text:String(dt.getDate())}), h("span",{text:WD[wd]})));
+    else if (S.scScale === "week" && wd === 1) days.push(h("span",{class:"sc-day" + (d <= today && today < addDays(d, 7) ? " today" : ""),style:"left:" + (i * dw) + "px;width:" + (7 * dw) + "px",text:dt.getDate() + "日〜"}));
+    if (S.scScale !== "month" && scIsOff(d, holi)) ov.push(h("i",{class:"sc-off",style:"left:" + (i * dw) + "px;width:" + dw + "px"}));
+  }
+  const todayX = today >= from && today <= to ? x(today) + dw / 2 : -1;
+  if (todayX >= 0) ov.push(h("i",{class:"sc-today",style:"left:" + (todayX - 1) + "px"}));
+  if (opts && opts.due && opts.due >= from && opts.due <= to) ov.push(h("i",{class:"sc-due",style:"left:" + (x(opts.due) + dw) + "px",title:"工期の終わり"}));
+  return {dw, n, W, x, todayX, head:h("div",{class:"sc-row sc-hd"}, h("div",{class:"sc-left",text:(opts && opts.leftHead) || "工種"}), h("div",{class:"sc-track",style:"width:" + W + "px"}, mons, days)),
+    overlay:h("div",{class:"sc-ov",style:"left:var(--lw);width:" + W + "px"}, ov)};
+}
+function scRange(dates, padL, padR, minDays){
+  const ds = dates.filter(Boolean).sort(), today = todayYmd();
+  let from = ds.length ? ds[0] : today, to = ds.length ? ds[ds.length - 1] : today;
+  from = addDays(from, -padL); to = addDays(to, padR);
+  if (S.scScale !== "day"){ const d = parseYmd(from); d.setDate(d.getDate() - (d.getDay() + 6) % 7); from = ymd(d); }
+  if (daysBetween(from, to) + 1 < minDays) to = addDays(from, minDays - 1);
+  if (daysBetween(from, to) > 730) to = addDays(from, 730);
+  return {from, to};
+}
+function scSiteChart(t, ro){
+  const holi = scHoli(t.id), items = scSorted(scItems(t.id)), today = todayYmd();
+  const mats = mtList(t.id).filter(m => m.status !== "不要" && (m.needDate || m.deliveryDate));
+  const dl = dailiesOf(t.id);
+  const {from, to} = scRange([...items.flatMap(i => [i.ps, i.pe, i.as, i.ae]), t.start, t.due, today], 3, 10, S.scScale === "day" ? 35 : S.scScale === "week" ? 120 : 365);
+  const F = scFrame(from, to, holi, {due:t.due});
+  const byId = new Map(items.map(i => [i.id, i]));
+  const rows = items.map(it => {
+    const j = hkJudge(it), c = it.color || SC_COLORS[0], late = j === "遅れ";
+    const track = h("div",{class:"sc-track",style:"width:" + F.W + "px"});
+    if (it.ps && it.pe){
+      const len = scDays(it), left = F.x(it.ps), w = Math.max(F.dw, len * F.dw);
+      if (it.ms){
+        track.append(h("div",{class:"sc-ms",style:"--c:" + c + ";left:" + (left + F.dw / 2 - 8) + "px","data-id":it.id,title:it.name + " " + fmtDay(it.ps),onpointerdown(e){ scDown(e, it, "move", F.dw, ro); }}));
+        track.append(h("span",{class:"sc-after",style:"left:" + (left + F.dw / 2 + 12) + "px",text:it.name}));
+      } else {
+        const pct = Math.round(scDone(it) * 100);
+        const bar = h("div",{class:"sc-bar" + (late ? " late" : "") + (ro ? " ro" : ""),style:"--c:" + c + ";left:" + left + "px;width:" + w + "px","data-id":it.id,
+          title:it.name + "　予定 " + fmtDay(it.ps) + "〜" + fmtDay(it.pe) + "（" + len + "日・稼働 " + scWorkDays(it, holi) + "日）　進み " + pct + "%" + (it.dep && byId.get(it.dep) ? "　先行：" + byId.get(it.dep).name : "") + (late ? "　遅れ" : ""),
+          onpointerdown(e){ scDown(e, it, e.target.classList.contains("l") ? "left" : e.target.classList.contains("r") ? "right" : "move", F.dw, ro); }},
+          h("i",{class:"fill",style:"width:" + pct + "%"}),
+          w >= 40 ? h("span",{class:"lb",text:pct ? pct + "%" : ""}) : null,
+          ro ? null : h("i",{class:"hd l"}), ro ? null : h("i",{class:"hd r"}));
+        track.append(bar);
+        if (S.scScale !== "month") track.append(h("span",{class:"sc-after",style:"left:" + (left + w + 6) + "px",text:it.name + (it.crewId && S.crews.get(it.crewId) ? "（" + S.crews.get(it.crewId).name + "）" : "")}));
+      }
+    }
+    if (it.as){
+      const end = it.ae || (today < it.as ? it.as : today);
+      track.append(h("i",{class:"sc-act" + (late ? " late" : ""),style:"left:" + F.x(it.as) + "px;width:" + Math.max(F.dw, (daysBetween(it.as, end) + 1) * F.dw) + "px"}));
+    }
+    return h("div",{class:"sc-row"},
+      h("div",{class:"sc-left",style:"--c:" + c},
+        h("i",{class:"sw"}),
+        h("button",{class:"nm",type:"button",title:"押すと詳しく直せます",onclick(){ scOpenEditor(it.id); }}, it.name || "（工種名なし）"),
+        h("span",{class:"pd",text: it.ps ? fmtDay(it.ps).replace(/\(.\)/,"") + (it.ms ? "" : "〜" + fmtDay(it.pe).replace(/\(.\)/,"") + " " + scDays(it) + "日") : "日程なし"}),
+        late ? h("span",{class:"judge bad",text:"遅れ"}) : h("span",{class:"pg",text:Math.round(scDone(it) * 100) + "%"})),
+      track);
+  });
+  // 連携の行：手配・日報・材料
+  const link = (label, kids, title) => h("div",{class:"sc-row sc-link",title:title || null}, h("div",{class:"sc-left",text:label}), h("div",{class:"sc-track",style:"width:" + F.W + "px"}, kids));
+  const need = Number(t.needCrew) || 0, crewCells = [], cc = scCrewCount(t.id);
+  for (let i = 0; i < F.n; i++){
+    const d = addDays(from, i);
+    const cnt = cc.get(d) || 0;
+    const inWork = items.some(it => it.ps && it.pe && d >= it.ps && d <= it.pe && !it.ms) && !scIsOff(d, holi);
+    if (!cnt && !(need && inWork && d >= today)) continue;
+    if (S.scScale === "month" && !cnt) continue;
+    const short = need && inWork && cnt < need;
+    crewCells.push(h("button",{type:"button",class:"sc-cnt" + (short ? (cnt ? " short" : " need") : ""),style:"left:" + (i * F.dw + 1) + "px;width:" + Math.max(2, F.dw - 2) + "px",
+      title:fmtDay(d) + "　手配 " + cnt + "人" + (need ? "／必要 " + need + "人" : "") + "（押すと手配表）",text: S.scScale === "day" ? String(cnt) : "",
+      onclick(){ goTo("#tehai", () => { S.thWeek = weekStartYmd(parseYmd(d)); }); }}));
+  }
+  const dlDots = dl.filter(x => x.date >= from && x.date <= to).map(x => h("button",{type:"button",class:"sc-dot",style:"left:" + (F.x(x.date) + F.dw / 2) + "px",
+    title:fmtDay(x.date) + " の日報" + (x.weather ? "（" + x.weather + "）" : "") + "：" + String(x.work || "").split("\n")[0].slice(0, 60),text:"✓",
+    onclick(){ goTo("#nippo", () => { S.npTask = t.id; S.npPicked = true; S.npDate = x.date; }); }}));
+  const matDots = [];
+  for (const m of mats) for (const [k, lb] of [["needDate","使用予定"],["deliveryDate","納品予定"]]) if (m[k] && m[k] >= from && m[k] <= to){
+    const bad = mtAlerts(m).some(a => a.c === "bad");
+    matDots.push(h("button",{type:"button",class:"sc-dot mat" + (bad ? " bad" : ""),style:"left:" + (F.x(m[k]) + F.dw / 2) + "px",text:k === "needDate" ? "使" : "納",
+      title:fmtDay(m[k]) + " " + lb + "：" + (m.name || "") + " " + (m.spec || "") + "（" + (m.status || "") + "）" + (bad ? "　" + mtAlerts(m).filter(a => a.c === "bad").map(a => a.t).join("・") : ""),
+      onclick(){ goTo("#zairyo", () => { S.mtTask = t.id; }); }}));
+  }
+  const grid = h("div",{class:"sc-grid",style:"width:calc(var(--lw) + " + F.W + "px)"}, F.overlay, F.head, rows,
+    link("手配（人）" + (need ? " 必要" + need : ""), crewCells, "手配表で割り当てた人数。赤は必要人工に足りない日"),
+    link("日報", dlDots, "日報を書いた日。押すとその日の日報"),
+    mats.length ? link("材料", matDots, "材料の使用予定日（使）と納品予定日（納）。赤は納品の問題あり") : null);
+  return h("div",{class:"sc-panel"},
+    h("div",{class:"sc-wrap","data-today-x":String(F.todayX)}, grid),
+    h("div",{class:"sc-note"},
+      h("span",null, ro ? "棒を押すと内容を見られます。" : "棒をドラッグで移動、両端で伸び縮み。工種名を押すと詳しく直せます。"),
+      h("span",null, h("i",{class:"lg act"}), " 実績"), h("span",null, h("i",{class:"lg today"}), " 今日"), t.due ? h("span",{style:"color:var(--accent)"},"┆ 工期の終わり") : null,
+      h("span",{style:"margin-left:auto"}, "最終更新 " + (scDoc(t.id) && scDoc(t.id).updatedAt ? fmtStamp(scDoc(t.id).updatedAt) + " " + nameOf(scDoc(t.id).updatedBy) : "—"))));
+}
+function scAllChart(){
+  const today = todayYmd();
+  const list = [...S.tasks.values()].filter(t => t.status !== "done" && (t.start || t.due || scItems(t.id).length))
+    .map(t => ({t, sum:scSummary(t.id)})).map(x => ({...x, a:(x.sum && x.sum.from) || x.t.start || x.t.due, b:(x.sum && x.sum.to) || x.t.due || x.t.start}))
+    .sort((p, q) => (p.a || "").localeCompare(q.a || "") || taskLabel(p.t).localeCompare(taskLabel(q.t), "ja"));
+  if (!list.length) return h("div",{class:"sc-empty"}, h("strong",{text:"工期の入った現場がありません"}), "カードの詳細で工期（開始日〜期限）を入れるか、「現場ごと」で工程表を作ると、ここに現場が並びます。");
+  const {from, to} = scRange([today, ...list.flatMap(x => [x.a, x.b])].filter(d => d >= addDays(today, -60)), 3, 10, S.scScale === "day" ? 42 : S.scScale === "week" ? 140 : 365);
+  const F = scFrame(from, to, "sun", {leftHead:"現場"});
+  const rows = list.map(({t, sum, a, b}) => {
+    const st = SMAP[t.status] || SMAP.todo, c = st.c, track = h("div",{class:"sc-track",style:"width:" + F.W + "px"});
+    const lo = a < from ? from : a, hi = b > to ? to : b;
+    if (a && b && hi >= lo){
+      const pct = sum ? sum.prog : null, late = sum && sum.late.length;
+      track.append(h("div",{class:"sc-bar" + (late ? " late" : ""),style:"--c:" + c + ";left:" + F.x(lo) + "px;width:" + Math.max(F.dw, (daysBetween(lo, hi) + 1) * F.dw) + "px",
+        title:taskLabel(t) + "　" + fmtDay(a) + "〜" + fmtDay(b) + (sum ? "　進み " + pct + "%（予定 " + sum.plan + "%）" + (late ? "　遅れ " + late + "工種" : "") : "　工程表なし"),
+        onclick(){ S.scMode = "site"; S.scTask = t.id; render(); }},
+        pct != null ? h("i",{class:"fill",style:"width:" + pct + "%"}) : null, h("span",{class:"lb",text:pct != null ? pct + "%" : ""})));
+      if (sum) for (const it of sum.items){ const l = it.ps < from ? from : it.ps, r = it.pe > to ? to : it.pe; if (r >= l) track.append(h("i",{class:"sc-seg",style:"--c:" + (it.color || c) + ";left:" + F.x(l) + "px;width:" + Math.max(2, (daysBetween(l, r) + 1) * F.dw - 1) + "px"})); }
+      if (t.due && t.due >= from && t.due <= to) track.append(h("i",{class:"sc-due",style:"left:" + (F.x(t.due) + F.dw) + "px;top:2px;bottom:2px",title:"工期の終わり " + fmtDay(t.due)}));
+    }
+    return h("div",{class:"sc-row sc-site"},
+      h("div",{class:"sc-left",style:"--c:" + c}, h("i",{class:"sw"}),
+        h("button",{class:"nm",type:"button",title:"この現場の工程表を開く",onclick(){ S.scMode = "site"; S.scTask = t.id; render(); }}, taskLabel(t)),
+        sum && sum.late.length ? h("span",{class:"judge bad",text:"遅れ"}) : h("span",{class:"pg",text:sum ? sum.prog + "%" : ""})), track);
+  });
+  const cells = [], cc = scCrewCount(null);
+  for (let i = 0; i < F.n; i++){
+    const d = addDays(from, i), cnt = cc.get(d) || 0;
+    if (cnt) cells.push(h("button",{type:"button",class:"sc-cnt",style:"left:" + (i * F.dw + 1) + "px;width:" + Math.max(2, F.dw - 2) + "px",title:fmtDay(d) + "　全現場の手配 " + cnt + "人",text:S.scScale === "day" ? String(cnt) : "",
+      onclick(){ goTo("#tehai", () => { S.thWeek = weekStartYmd(parseYmd(d)); }); }}));
+  }
+  return h("div",{class:"sc-panel"},
+    h("div",{class:"sc-wrap","data-today-x":String(F.todayX)}, h("div",{class:"sc-grid",style:"width:calc(var(--lw) + " + F.W + "px)"}, F.overlay, F.head, rows,
+      h("div",{class:"sc-row sc-link"}, h("div",{class:"sc-left",text:"手配（全現場・人）"}), h("div",{class:"sc-track",style:"width:" + F.W + "px"}, cells)))),
+    h("div",{class:"sc-note"}, h("span",null,"棒は工程表の期間（なければカードの工期）。中の細い線は工種、％は実績の進み。現場名か棒を押すと、その現場の工程表を開きます。")));
+}
+
+/* ドラッグで日程を動かす */
+function scDown(e, it, mode, dw, ro){
+  if (e.button > 0) return;
+  const el = e.currentTarget;
+  if (ro || !db){ el.addEventListener("pointerup", () => scOpenEditor(it.id), {once:true}); return; }
+  e.preventDefault();
+  try { el.setPointerCapture(e.pointerId); } catch(_){}
+  const x0 = e.clientX, left0 = parseFloat(el.style.left), w0 = parseFloat(el.style.width) || dw;
+  const tip = h("div",{class:"sc-tip"}); let dd = 0, moved = false;
+  S.scDrag = true;
+  const show = ev => {
+    const ps = mode === "right" ? it.ps : addDays(it.ps, dd), pe = mode === "left" ? it.pe : addDays(it.pe || it.ps, dd);
+    tip.textContent = (it.ms ? fmtDay(ps) : fmtDay(ps) + " 〜 " + fmtDay(pe) + "（" + (daysBetween(ps, pe) + 1) + "日）");
+    tip.style.left = (ev.clientX + 12) + "px"; tip.style.top = (ev.clientY - 34) + "px";
+    return {ps, pe};
+  };
+  const move = ev => {
+    const nd = Math.round((ev.clientX - x0) / dw);
+    if (!moved && Math.abs(ev.clientX - x0) < 4) return;
+    if (!moved){ moved = true; el.classList.add("drag"); document.body.append(tip); }
+    dd = nd;
+    if (mode === "left"){ dd = Math.min(dd, scDays(it) - 1); el.style.left = (left0 + dd * dw) + "px"; el.style.width = Math.max(dw, w0 - dd * dw) + "px"; }
+    else if (mode === "right"){ dd = Math.max(dd, -(scDays(it) - 1)); el.style.width = Math.max(dw, w0 + dd * dw) + "px"; }
+    else el.style.left = (left0 + dd * dw) + "px";
+    show(ev);
+  };
+  const up = ev => {
+    el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up);
+    tip.remove(); el.classList.remove("drag"); S.scDrag = false;
+    if (!moved){ scOpenEditor(it.id); return; }
+    if (!dd || ev.type === "pointercancel"){ render(); return; }
+    const {ps, pe} = show(ev);
+    scWrite(S.scTask, items => { const x = items.find(i => i.id === it.id); if (!x) return false; x.ps = ps; x.pe = it.ms ? ps : pe; },
+      (it.name || "工種") + "を " + fmtDay(ps) + (it.ms ? "" : "〜" + fmtDay(pe)) + " にしました");
+  };
+  el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+}
+
+/* 工種の編集 */
+function scOpenEditor(id){
+  const ro = !S.canWrite || !db, taskId = S.scTask, t = S.tasks.get(taskId), holi = scHoli(taskId), all = scItems(taskId);
+  const src = id ? all.find(i => i.id === id) : null;
+  if (id && !src) return;
+  const it = src ? npClone(src) : {id:scId(), name:"", ps:scStartDefault(t, holi), pe:"", as:"", ae:"", prog:0, dep:scSorted(all.filter(i => i.pe)).slice(-1).map(i => i.id)[0] || null, color:SC_COLORS[all.length % SC_COLORS.length]};
+  if (!it.pe) it.pe = addDays(it.ps, 2);
+  const m = $("modal");
+  const inp = (k, type, attrs) => { const e = h("input",{type, readonly:ro, ...(attrs || {})}); e.value = it[k] ?? ""; return e; };
+  const name = inp("name","text",{list:"scNames",placeholder:"例：路盤工",maxlength:"40"});
+  const names = h("datalist",{id:"scNames"}, [...new Set(SC_TPL.flatMap(tp => tp.items.map(x => x[0])))].map(n => h("option",{value:n})));
+  const ps = inp("ps","date"), pe = inp("pe","date"), days = h("input",{type:"number",min:"1",step:"1",inputmode:"numeric",readonly:ro});
+  const ms = h("input",{type:"checkbox",disabled:ro}); ms.checked = !!it.ms;
+  const syncDays = () => { days.value = ps.value && pe.value ? String(daysBetween(ps.value, pe.value) + 1) : ""; info.textContent = ps.value && pe.value ? "稼働日 " + scWorkDays({ps:ps.value, pe:pe.value}, holi) + "日（" + SC_HOLI.find(x => x[0] === holi)[1] + "）" : ""; };
+  const info = h("span",{class:"ai-note"});
+  ps.addEventListener("change", () => { const n = Number(days.value) || 1; if (ps.value) pe.value = addDays(ps.value, (ms.checked ? 1 : n) - 1); syncDays(); });
+  pe.addEventListener("change", () => { if (pe.value && ps.value && pe.value < ps.value) ps.value = pe.value; syncDays(); });
+  days.addEventListener("input", () => { const n = Math.max(1, Math.round(Number(days.value) || 1)); if (ps.value) pe.value = addDays(ps.value, n - 1); syncDays(); });
+  ms.addEventListener("change", () => { if (ms.checked && ps.value){ pe.value = ps.value; syncDays(); } days.disabled = ms.checked; pe.disabled = ms.checked; });
+  const dep = h("select",{disabled:ro}, h("option",{value:""},"なし（日付で決める）"),
+    scSorted(all).filter(x => x.id !== it.id && !scDependsOn(all, x.id, it.id)).map(x => h("option",{value:x.id}, (x.name || "（無名）") + (x.pe ? "（〜" + fmtDay(x.pe) + "）" : ""))));
+  dep.value = it.dep || "";
+  const prog = h("input",{type:"range",min:"0",max:"100",step:"5",disabled:ro,style:"padding:0"}), progN = h("input",{type:"number",min:"0",max:"100",step:"1",inputmode:"numeric",readonly:ro,style:"width:80px"});
+  prog.value = progN.value = String(hkPct(it.prog) || 0);
+  prog.addEventListener("input", () => { progN.value = prog.value; });
+  progN.addEventListener("input", () => { prog.value = progN.value; });
+  const as = inp("as","date"), ae = inp("ae","date");
+  ae.addEventListener("change", () => { if (ae.value){ prog.value = progN.value = "100"; if (!as.value) as.value = ps.value || ae.value; } });
+  const crews = [...S.crews.values()].filter(c => c.active !== false).sort((a,b) => (a.name||"").localeCompare(b.name||"","ja"));
+  const crew = h("select",{disabled:ro}, h("option",{value:""},"—"), crews.map(c => h("option",{value:c.id}, (c.name || "") + (c.trade ? "（" + c.trade + "）" : ""))));
+  crew.value = it.crewId || "";
+  const memo = h("textarea",{readonly:ro,placeholder:"状況説明・遅れ理由など（報告ブックの「状況説明」に入ります）"}); memo.value = it.memo || "";
+  let color = it.color || SC_COLORS[0];
+  const sws = h("div",{class:"row"}, SC_COLORS.map(c => h("button",{type:"button",class:"sc-sw",style:"--c:" + c,"aria-label":"色","aria-pressed":String(c === color),disabled:ro,onclick(){ color = c; for (const b of sws.children) b.setAttribute("aria-pressed", String(b === this)); }})));
+  const close = () => { m.hidden = true; m.replaceChildren(); };
+  const collect = () => {
+    const n = name.value.trim();
+    if (!n){ toast("工種名を入れてください"); name.focus(); return null; }
+    if (!ps.value){ toast("開始日を入れてください"); return null; }
+    const e = ms.checked ? ps.value : (pe.value || ps.value);
+    return {name:n.slice(0, 40), ps:ps.value, pe:e < ps.value ? ps.value : e, ms:ms.checked || null, dep:dep.value || null, prog:Math.max(0, Math.min(100, Number(progN.value) || 0)),
+      as:as.value || "", ae:ae.value || "", crewId:crew.value || null, memo:memo.value.trim(), color};
+  };
+  const save = async () => {
+    const v = collect(); if (!v) return;
+    const ok = await scWrite(taskId, items => {
+      const x = items.find(i => i.id === it.id);
+      if (x) Object.assign(x, v); else items.push({id:it.id, order:items.reduce((a, i) => Math.max(a, i.order || 0), 0) + 1000, ...v});
+    }, (src ? "「" + v.name + "」を直しました" : "「" + v.name + "」を追加しました"));
+    if (ok) close();
+  };
+  const j = src ? hkJudge(src) : "";
+  const foot = ro ? [h("button",{class:"btn",type:"button",onclick:close},"閉じる")] : [
+    src ? h("button",{class:"btn ghost",type:"button",style:"color:var(--danger);margin-right:auto",onclick(){
+      if (!this.dataset.c){ this.dataset.c = "1"; this.textContent = "本当に削除する"; return; }
+      scWrite(taskId, items => { const k = items.findIndex(i => i.id === it.id); if (k < 0) return false; items.splice(k, 1); for (const x of items) if (x.dep === it.id) x.dep = src.dep || null; }, "「" + (src.name || "") + "」を削除しました（元に戻せます）");
+      close();
+    }},"削除") : null,
+    src ? h("button",{class:"btn",type:"button",title:"選んだ職人・協力会社を、この工種の期間（休みの日を除く）の手配表に入れます",onclick(){ const v = collect(); if (v) scToTehai(taskId, v); }},"手配表に入れる") : null,
+    src && j === "遅れ" ? h("button",{class:"btn",type:"button",onclick(){ const v = collect(); if (v) scReportLate(t, {...src, ...v}); }},"遅れを経営に報告") : null,
+    h("button",{class:"btn",type:"button",onclick:close},"やめる"),
+    h("button",{class:"btn primary",type:"button",onclick:save}, src ? "保存" : "追加")];
+  m.replaceChildren(h("div",{class:"modal-box sc-ed",role:"dialog","aria-label":"工種の編集"},
+    h("div",{class:"d-head"}, h("span",{class:"crumb",style:"font-weight:700;color:var(--ink);font-size:14px",text:(src ? "工種を直す" : "工種を追加") + "　" + taskLabel(t)}), j ? judgeEl(j) : null,
+      h("button",{class:"btn ghost",type:"button",onclick:close},"閉じる ✕")),
+    h("div",{class:"bd"},
+      h("label",{class:"w"},"工種名", name, names),
+      h("label",null,"開始日", ps), h("label",null,"終了日", pe),
+      h("label",null,"日数（暦日）", days),
+      h("label",{style:"justify-content:flex-end"}, h("span",{style:"display:flex;gap:6px;align-items:center;color:var(--ink);font-size:13px"}, ms, "1日だけの節目（検査・引渡しなど）")),
+      h("div",{class:"row",style:"margin-top:-4px"}, info),
+      h("label",{class:"w"},"先行作業（これが終わってから始める。先行が延びると自動で後ろへずれます）", dep),
+      h("label",{class:"w"},"進み具合（%）", h("div",{class:"row"}, h("div",{style:"flex:1;min-width:120px"}, prog), progN,
+        ro ? null : [0,50,100].map(v => h("button",{class:"pchip sm",type:"button",onclick(){ prog.value = progN.value = String(v); }}, v + "%")))),
+      h("label",null,"実績の開始日", as), h("label",null,"実績の終了日（入れると100%）", ae),
+      h("label",{class:"w"},"担当（職人・協力会社）", crew),
+      h("label",{class:"w"},"メモ", memo),
+      h("label",{class:"w"},"色", sws),
+      h("div",{class:"ft"}, foot))));
+  m.hidden = false;
+  syncDays(); if (ms.checked){ days.disabled = true; pe.disabled = true; }
+  if (!src && !ro) setTimeout(() => name.focus(), 30);
+}
+
+/* 連携 */
+async function scToTehai(taskId, v){
+  if (!v.crewId){ toast("先に「担当（職人・協力会社）」を選んでください"); return; }
+  const holi = scHoli(taskId), c = S.crews.get(v.crewId);
+  let add = 0, same = 0; const clash = [];
+  for (let d = v.ps; d <= v.pe; d = addDays(d, 1)){
+    if (scIsOff(d, holi)) continue;
+    const a = S.assign.get(d + "_" + v.crewId);
+    if (a && a.taskId === taskId){ same++; continue; }
+    if (a && S.tasks.has(a.taskId)){ clash.push(fmtDay(d)); continue; }
+    try { await withRetry(() => db.doc("assign/" + d + "_" + v.crewId).set({date:d, crewId:v.crewId, taskId, updatedAt:new Date().toISOString(), updatedBy:S.myId})); add++; }
+    catch(e){ writeError(e); return; }
+  }
+  toast((c ? c.name : "") + "を " + add + "日分 手配表に入れました" + (same ? "（" + same + "日は入っていました）" : "") + (clash.length ? "。ほかの現場に入っている日は変えていません：" + clash.slice(0, 5).join("・") + (clash.length > 5 ? " ほか" : "") : ""));
+}
+async function scReportLate(t, it){
+  if (!db) return;
+  const pct = Math.round(scDone(it) * 100), plan = Math.round(hkPlanned(it) * 100);
+  try {
+    await createRequest({from:"sekou", to:"keiei", taskId:t.id, due:addDays(todayYmd(), 2),
+      body:"【工程の遅れ】" + taskLabel(t) + "：" + it.name + "（予定 " + fmtDay(it.ps) + "〜" + fmtDay(it.pe) + "）が、予定 " + plan + "% に対して実績 " + pct + "% で遅れています。" + (it.memo ? "理由：" + it.memo + "。" : "（理由：　　）") + "対応方針の判断をお願いします。"});
+    toast("経営あての依頼を作りました（「連絡」タブ）");
+  } catch(e){ writeError(e); }
+}
+async function scToBook(){
+  const taskId = S.scTask, t = S.tasks.get(taskId);
+  if (S.bkDirty && S.bkKey === taskId){ toast("報告タブにこの現場の未保存の変更があります。先に保存するか取り消してください"); return; }
+  const rows = scSorted(scItems(taskId)).filter(i => i.name);
+  const sched = rows.slice(0, 10).map(i => ({name:i.name, ps:i.ps || "", pe:i.pe || "", as:i.as || "", prog:hkPct(i.prog) ?? 0, ae:i.ae || "", reason:i.memo || ""}));
+  const ex = S.books.get(taskId), base = ex ? {...ex} : hkBlank(t); delete base.id;
+  try {
+    await withRetry(() => db.doc("books/" + taskId).set({...base, schedule:sched, taskId, updatedAt:new Date().toISOString(), updatedBy:S.myId}));
+    toast("報告ブックの工程進捗を " + sched.length + "工種で置き換えました" + (rows.length > 10 ? "（Excel の上限のため、始まりの早い10工種）" : ""));
+  } catch(e){ writeError(e); }
+}
+function scFromBook(rows){
+  scWrite(S.scTask, items => {
+    rows.forEach((r, k) => items.push({id:scId(), name:r.name, ps:r.ps || "", pe:r.pe || r.ps || "", as:r.as || "", ae:r.ae || "", prog:hkPct(r.prog) ?? 0, memo:r.reason || "", dep:null, color:SC_COLORS[k % SC_COLORS.length], order:(k + 1) * 1000}));
+  }, "報告ブックの工程を " + rows.length + "工種 読み込みました");
+}
+function scFromDailies(){
+  const taskId = S.scTask, dl = dailiesOf(taskId).slice().reverse();
+  if (!dl.length){ toast("この現場の日報がまだありません"); return; }
+  const key = n => String(n || "").replace(/[（(].*$/, "").replace(/工$/, "").trim();
+  let n = 0;
+  scWrite(taskId, items => {
+    for (const it of items){
+      const k = key(it.name); if (k.length < 2) continue;
+      const hit = dl.filter(d => String(d.work || "").includes(k));
+      if (!hit.length) continue;
+      if (!it.as){ it.as = hit[0].date; n++; }
+      const fin = hit.filter(d => new RegExp(k + "[^。\\n]{0,8}完了").test(String(d.work || ""))).slice(-1)[0];
+      if (fin && !it.ae){ it.ae = fin.date; it.prog = 100; n++; }
+      else if (!it.ae && it.ps && it.pe && !(Number(it.prog) > 0)){ it.prog = Math.min(90, Math.round(hit.length / Math.max(1, scWorkDays(it, scHoli(taskId))) * 100 / 5) * 5); n++; }
+    }
+    if (!n) return false;
+  }, null).then(ok => toast(ok ? "日報から実績を " + n + "か所入れました。進み具合は目安なので確かめてください" : "日報の作業内容に、工種名の書かれた新しい記録は見つかりませんでした"));
+}
+async function scAiDraft(btn){
+  const t = S.tasks.get(S.scTask); if (!t || !S.sample) return;
+  btn.disabled = true; btn.textContent = "下書き中…";
+  try {
+    const mats = mtList(t.id).slice(0, 30).map(m => (m.name || "") + " " + (m.spec || "") + (m.needDate ? "（使用 " + m.needDate + "）" : "")).join("、");
+    const span = t.start && t.due ? daysBetween(t.start, t.due) + 1 : null;
+    const input = "建設・土木の小さな会社の工程表を下書きしてください。現場の実情に合った工種を、施工の順に5〜12個。日数は暦日の目安。並行してよい工種は after に先行の番号（0始まり）を入れ、順番どおりなら null。\n" +
+      "次のJSONだけを返す：{\"items\":[{\"name\":\"工種名（20字以内）\",\"days\":数,\"after\":null}]}\n\n" +
+      "【現場】" + taskLabel(t) + "\n【メモ】" + String(t.desc || "なし").slice(0, 400) + "\n【工期】" + (t.start || "未定") + "〜" + (t.due || "未定") + (span ? "（" + span + "日間。この中に収めてください）" : "") +
+      "\n【休み】" + SC_HOLI.find(x => x[0] === scHoli(t.id))[1] + "\n【材料】" + (mats || "なし");
+    const res = await S.sample.json(input, {cache:false});
+    const rows = (res && Array.isArray(res.items) ? res.items : []).filter(x => x && x.name).slice(0, 15).map(x => [String(x.name), Number(x.days) || 1, Number.isInteger(x.after) && x.after >= 0 ? x.after : null]);
+    rows.forEach((r, k) => { if (r[2] != null && r[2] >= k) r[2] = null; });
+    if (!rows.length){ toast("下書きを作れませんでした。カードのメモに工事内容を書いてから、もう一度お試しください"); return; }
+    await scAppend(t.id, rows, "AIの下書きで " + rows.length + "工種を入れました。日数と順番を確かめて直してください");
+  } catch(e){ aiError(e); }
+  finally { const b = $("scAiBtn"); if (b){ b.disabled = false; b.textContent = "AIで工程を下書き"; } }
+}
+function scCsv(){
+  const t = S.tasks.get(S.scTask), items = scSorted(scItems(S.scTask)), byId = new Map(items.map(i => [i.id, i]));
+  const rows = items.map((it, k) => [k + 1, it.name, it.ps, it.pe, scDays(it), scWorkDays(it, scHoli(S.scTask)), Math.round(scDone(it) * 100), it.as, it.ae, hkJudge(it),
+    it.crewId && S.crews.get(it.crewId) ? S.crews.get(it.crewId).name : "", it.dep && byId.get(it.dep) ? byId.get(it.dep).name : "", it.memo || ""]);
+  saveFile("工程表_" + taskLabel(t).replace(/[\\/:*?"<>|]/g, "_") + "_" + todayYmd() + ".csv",
+    csvOf(["No","工種","予定開始","予定終了","日数","稼働日数","進み(%)","実績開始","実績終了","判定","担当","先行作業","メモ"], rows));
+}
+async function scExcel(btn){
+  const t = S.tasks.get(S.scTask), holi = scHoli(S.scTask), items = scSorted(scItems(S.scTask)).filter(i => i.name);
+  if (!t || !items.length) return;
+  btn.disabled = true; const label = btn.textContent; btn.textContent = "作成中…";
+  try {
+    const ExcelJS = await ensureExcelJS(), wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("工程表", {views:[{state:"frozen", xSplit:8, ySplit:6}]});
+    const today = todayYmd(), dates = [...items.flatMap(i => [i.ps, i.pe, i.as, i.ae]), t.start, t.due].filter(Boolean).sort();
+    let from = dates[0], to = dates[dates.length - 1];
+    const weekly = daysBetween(from, to) > 190;
+    if (weekly){ const d = parseYmd(from); d.setDate(d.getDate() - (d.getDay() + 6) % 7); from = ymd(d); }
+    const step = weekly ? 7 : 1, cols = Math.ceil((daysBetween(from, to) + 1) / step), C0 = 9;
+    const argb = hex => "FF" + String(hex || "#76807A").replace("#", "").toUpperCase();
+    const fill = hex => ({type:"pattern", pattern:"solid", fgColor:{argb:argb(hex)}});
+    const thin = {style:"thin", color:{argb:"FFBFC5BF"}}, hair = {style:"hair", color:{argb:"FFD1D7D0"}};
+    ws.getColumn(1).width = 4; ws.getColumn(2).width = 22; ws.getColumn(3).width = 12; ws.getColumn(4).width = 10; ws.getColumn(5).width = 10; ws.getColumn(6).width = 6; ws.getColumn(7).width = 6; ws.getColumn(8).width = 5;
+    for (let c = 0; c < cols; c++) ws.getColumn(C0 + c).width = weekly ? 3.2 : 2.6;
+    ws.getCell("A1").value = "工 程 表"; ws.getCell("A1").font = {size:16, bold:true};
+    ws.getCell("C1").value = taskLabel(t); ws.getCell("C1").font = {size:13, bold:true};
+    ws.getCell("A2").value = "工期：" + (t.start || "未定") + " 〜 " + (t.due || "未定") + "　　作成日：" + today + "　　作成者：" + nameOf(S.myId) + "　　休み：" + SC_HOLI.find(x => x[0] === holi)[1] + (weekly ? "　　1マス＝1週" : "");
+    const sum = scSummary(t.id);
+    if (sum) ws.getCell("A3").value = "進み具合：実績 " + sum.prog + "%／予定 " + sum.plan + "%" + (sum.late.length ? "　遅れ：" + sum.late.map(i => i.name).join("・") : "");
+    const H = ["No","工種","担当","開始","終了","日数","進み","区分"];
+    H.forEach((x, i) => { ws.mergeCells(4, i + 1, 6, i + 1); const c = ws.getCell(4, i + 1); c.value = x; c.alignment = {vertical:"middle", horizontal:"center"}; c.font = {bold:true}; c.fill = fill("#E2E6E0"); });
+    let mStart = 0;
+    for (let c = 0; c < cols; c++){
+      const d = addDays(from, c * step), dt = parseYmd(d), nx = c + 1 < cols ? parseYmd(addDays(from, (c + 1) * step)) : null;
+      const cell5 = ws.getCell(5, C0 + c), cell6 = ws.getCell(6, C0 + c);
+      cell5.value = dt.getDate(); cell5.alignment = {horizontal:"center"}; cell5.font = {size:8};
+      cell6.value = weekly ? "" : WD[dt.getDay()]; cell6.alignment = {horizontal:"center"}; cell6.font = {size:8, color:{argb: dt.getDay() === 0 ? "FFB3261E" : dt.getDay() === 6 ? "FF2E6BAE" : "FF5C6660"}};
+      if (!weekly && scIsOff(d, holi)){ cell5.fill = fill("#E2E6E0"); cell6.fill = fill("#E2E6E0"); }
+      if (d <= today && today < addDays(d, step)){ cell5.fill = fill("#B3261E"); cell5.font = {size:8, color:{argb:"FFFFFFFF"}, bold:true}; }
+      if (!nx || nx.getMonth() !== dt.getMonth() || nx.getFullYear() !== dt.getFullYear()){
+        ws.mergeCells(4, C0 + mStart, 4, C0 + c); const mc = ws.getCell(4, C0 + mStart);
+        const md = parseYmd(addDays(from, mStart * step)); mc.value = md.getFullYear() + "年" + (md.getMonth() + 1) + "月"; mc.font = {bold:true, size:9}; mc.alignment = {horizontal:"left"}; mc.fill = fill("#E2E6E0");
+        mStart = c + 1;
+      }
+    }
+    let r = 7;
+    const span = (a, b, c) => { const d = addDays(from, c * step), e = addDays(d, step - 1); return a && b && a <= e && b >= d; };
+    items.forEach((it, k) => {
+      const late = hkJudge(it) === "遅れ", acEnd = it.ae || (it.as ? (today < it.as ? it.as : today) : "");
+      for (let i = 1; i <= 7; i++) ws.mergeCells(r, i, r + 1, i);
+      const vals = [k + 1, it.name, it.crewId && S.crews.get(it.crewId) ? S.crews.get(it.crewId).name : "", xDate(it.ps), xDate(it.pe), scDays(it), Math.round(scDone(it) * 100) / 100];
+      vals.forEach((v, i) => { const c = ws.getCell(r, i + 1); c.value = v; c.alignment = {vertical:"middle", wrapText:i === 1}; if (i === 3 || i === 4) c.numFmt = "m/d"; if (i === 6) c.numFmt = "0%"; });
+      if (late) ws.getCell(r, 2).font = {color:{argb:"FFB3261E"}, bold:true};
+      ws.getCell(r, 8).value = "予定"; ws.getCell(r + 1, 8).value = "実績";
+      ws.getCell(r, 8).font = ws.getCell(r + 1, 8).font = {size:8};
+      for (let c = 0; c < cols; c++){
+        const d = addDays(from, c * step);
+        const p = ws.getCell(r, C0 + c), a = ws.getCell(r + 1, C0 + c);
+        if (!weekly && scIsOff(d, holi)){ p.fill = fill("#EEF0EC"); a.fill = fill("#EEF0EC"); }
+        if (span(it.ps, it.ms ? it.ps : it.pe, c)){ p.fill = fill(it.color || SC_COLORS[0]); if (it.ms) p.value = "◆"; }
+        if (it.as && span(it.as, acEnd, c)) a.fill = fill(late ? "#B3261E" : "#1B211E");
+        p.border = {left:hair, right:hair, top:thin}; a.border = {left:hair, right:hair, bottom:thin};
+      }
+      for (let i = 1; i <= 8; i++){ ws.getCell(r, i).border = {top:thin, left:thin, right:thin}; ws.getCell(r + 1, i).border = {bottom:thin, left:thin, right:thin}; }
+      if (it.memo){ ws.getCell(r, 2).note = it.memo; }
+      r += 2;
+    });
+    // 手配の人数
+    ws.mergeCells(r, 1, r, 8); ws.getCell(r, 1).value = "手配（人）" + (Number(t.needCrew) ? "　必要 " + t.needCrew + "人/日" : ""); ws.getCell(r, 1).font = {size:9, bold:true};
+    const cc = scCrewCount(t.id);
+    for (let c = 0; c < cols; c++){
+      let n = 0; for (let i = 0; i < step; i++) n += cc.get(addDays(from, c * step + i)) || 0;
+      if (n){ const cell = ws.getCell(r, C0 + c); cell.value = n; cell.font = {size:8}; cell.alignment = {horizontal:"center"}; }
+    }
+    ws.pageSetup = {paperSize:8, orientation:"landscape", fitToPage:true, fitToWidth:1, fitToHeight:0, margins:{left:0.3, right:0.3, top:0.4, bottom:0.4, header:0.2, footer:0.2}, printTitlesRow:"4:6"};
+    const buf = await wb.xlsx.writeBuffer();
+    await saveFile("工程表_" + taskLabel(t).replace(/[\\/:*?"<>|]/g, "_") + "_" + today + ".xlsx", new Blob([buf], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  } catch(e){ console.warn(e); toast("Excel を作れませんでした。通信状態を確認して、もう一度お試しください。"); }
+  finally { btn.disabled = false; btn.textContent = label; }
+}
+
 /* ---------- 工程をカレンダーで選ぶ ---------- */
 // 工種ごとに、開始日→終了日の順にカレンダーをタップして期間を決める。予定と実績を切り替えられる。
 function hkCalOpen(r, mode){
@@ -3192,7 +3886,14 @@ function hkForm(ro, exists){
     h("div",{class:"np-sec"}, h("h3",null,"工程進捗", h("span",{class:"n",text:"工種は10行まで。予定より実績が10%以上少ないと「遅れ」"})),
       gridEd(sched, [{k:"name",label:"工種",w:110},{label:"カレンダー",calc:r => ro ? "" : h("button",{class:"btn",type:"button",onclick(){ if (!r.name){ toast("先に工種名を入れてください"); return; } hkCalOpen(r, "plan"); }},"📅 選ぶ")},{k:"ps",label:"予定開始",type:"date"},{k:"pe",label:"予定終了",type:"date"},{k:"as",label:"実績開始",type:"date"},
         {k:"prog",label:"実績(%)",type:"number",w:64},{k:"ae",label:"実績終了",type:"date"},{label:"予定",calc:r => r.ps && r.pe ? Math.round(hkPlanned(r)*100)+"%" : ""},{label:"判定",calc:r => judgeEl(hkJudge(r))},{k:"reason",label:"状況説明・遅れ理由",w:180}],
-        {ro, max:10, minWidth:1180, empty:"工種を入れると、Excel の工程表（バー）と判定が自動で出来ます。"}),
+        {ro, max:10, minWidth:1180, empty:"工種を入れると、Excel の工程表（バー）と判定が自動で出来ます。",
+          extra: () => !ro && scItems(S.hkTask).some(i => i.name) ? h("div",{style:"display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"},
+            h("button",{class:"btn",type:"button",onclick(){
+              const rows = scSorted(scItems(S.hkTask)).filter(i => i.name);
+              sched.splice(0, sched.length, ...rows.slice(0, 10).map(i => ({name:i.name, ps:i.ps || "", pe:i.pe || "", as:i.as || "", prog:hkPct(i.prog) ?? 0, ae:i.ae || "", reason:i.memo || ""})));
+              hkDirty(); hkRerender(); toast("工程表から " + Math.min(10, rows.length) + "工種を入れました。保存で確定します");
+            }},"工程表タブから入れる"),
+            h("button",{class:"link",type:"button",onclick(){ goTo("#koutei", () => { S.scMode = "site"; S.scTask = S.hkTask; }); }},"工程表を開く")) : null}),
       hkGantt(sched, ro)),
     h("div",{class:"np-sec"}, h("h3",null,"書類の提出状況", h("span",{class:"n",text:"15行まで。提出日を入れると「提出済」"})),
       gridEd(docs, [{k:"cat",label:"区分",type:"select",options:HK_DOC_CATS},{k:"name",label:"書類名",w:150},{k:"to",label:"提出先",w:80},{k:"due",label:"期限",type:"date"},{k:"made",label:"作成日",type:"date"},{k:"sub",label:"提出日",type:"date"},{label:"状態",calc:r => judgeEl(hkDocState(r))},{k:"memo",label:"内容・メモ",w:140}],
@@ -3505,7 +4206,7 @@ route();
     const m = new Map(); for (const d of snap.docs) m.set(d.id, {id:d.id, ...d.data()}); S[key] = m; render();
   }, err => console.warn(err));
   obRefresh().then(() => { if (OB.items.length) obFlush(false); });
-  sub("materials","materials"); sub("crews","crews"); sub("assign","assign"); sub("docsort","docsort"); sub("reports","reports"); sub("dailies","dailies"); sub("books","books");
+  sub("materials","materials"); sub("crews","crews"); sub("assign","assign"); sub("docsort","docsort"); sub("reports","reports"); sub("dailies","dailies"); sub("books","books"); sub("schedules","schedules");
   db.doc("config/prompts").onSnapshot(snap => { S.prompts = (snap.exists && snap.data()) || {}; render(); }, err => console.warn(err));
   db.collection("depts").onSnapshot(snap => {
     const o = {};
