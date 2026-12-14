@@ -3071,6 +3071,126 @@
 "target": 2038,
 "src": "live",
 "mode": "bear"
+},
+{
+"date": "2026-12-14",
+"code": "9202",
+"name": "ANA HD",
+"setup": "pullback",
+"score": 99.9,
+"entry": 3481,
+"stop": 3277,
+"target": 3890,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-14",
+"code": "9201",
+"name": "日本航空",
+"setup": "pullback",
+"score": 89.0,
+"entry": 3679,
+"stop": 3484,
+"target": 4070,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-14",
+"code": "4452",
+"name": "花王",
+"setup": "pullback",
+"score": 86.0,
+"entry": 4178,
+"stop": 3985,
+"target": 4564,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-14",
+"code": "4568",
+"name": "第一三共",
+"setup": "pullback",
+"score": 83.2,
+"entry": 2984,
+"stop": 2755,
+"target": 3440,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-14",
+"code": "7267",
+"name": "ホンダ",
+"setup": "pullback",
+"score": 80.0,
+"entry": 1854,
+"stop": 1772,
+"target": 2019,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-14",
+"code": "4507",
+"name": "塩野義製薬",
+"setup": "pullback",
+"score": 78.0,
+"entry": 3362,
+"stop": 3198,
+"target": 3691,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-14",
+"code": "4704",
+"name": "トレンドマイクロ",
+"setup": "pullback",
+"score": 78.0,
+"entry": 7765,
+"stop": 7415,
+"target": 8465,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-14",
+"code": "4901",
+"name": "富士フイルムHD",
+"setup": "pullback",
+"score": 77.2,
+"entry": 3956,
+"stop": 3737,
+"target": 4394,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-14",
+"code": "7741",
+"name": "HOYA",
+"setup": "pullback",
+"score": 76.4,
+"entry": 25055,
+"stop": 24770,
+"target": 25940,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-14",
+"code": "3402",
+"name": "東レ",
+"setup": "pullback",
+"score": 75.9,
+"entry": 1413,
+"stop": 1371,
+"target": 1497,
+"src": "live",
+"mode": "bear"
 }
 ]
 }
