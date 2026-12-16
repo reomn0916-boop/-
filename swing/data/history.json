@@ -3227,6 +3227,42 @@
 "target": 16385,
 "src": "live",
 "mode": "bear"
+},
+{
+"date": "2026-12-16",
+"code": "9201",
+"name": "日本航空",
+"setup": "pullback",
+"score": 96.7,
+"entry": 3714,
+"stop": 3504,
+"target": 4135,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-16",
+"code": "3402",
+"name": "東レ",
+"setup": "pullback",
+"score": 88.8,
+"entry": 1436,
+"stop": 1371,
+"target": 1567,
+"src": "live",
+"mode": "bear"
+},
+{
+"date": "2026-12-16",
+"code": "6532",
+"name": "ベイカレント",
+"setup": "pullback",
+"score": 83.6,
+"entry": 14415,
+"stop": 13410,
+"target": 16430,
+"src": "live",
+"mode": "bear"
 }
 ]
 }
