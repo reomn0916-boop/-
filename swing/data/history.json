@@ -3419,6 +3419,18 @@
 "target": 25940,
 "src": "live",
 "mode": "bear"
+},
+{
+"date": "2026-12-17",
+"code": "9531",
+"name": "東京ガス",
+"setup": "pullback",
+"score": 81.2,
+"entry": 6930,
+"stop": 6805,
+"target": 7175,
+"src": "live",
+"mode": "bear"
 }
 ]
 }
