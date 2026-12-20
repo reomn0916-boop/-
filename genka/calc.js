@@ -24,6 +24,10 @@ const sum = (arr, f) => arr.reduce((a, x) => a + f(x), 0);
 export const budgetTotal = (site) => sum(site.budget || [], lineAmount);
 export const costTotal = (site) => sum(site.costs || [], lineAmount);
 
+/** 工種がまだ決まっていない行（案件ボードから取り込んだ直後など） */
+export const UNASSIGNED = '未振分';
+export const isUnassigned = (k) => !k || k === UNASSIGNED || k === '（工種なし）';
+
 /** 割合（分母 0 は null） */
 export const ratio = (a, b) => (b ? a / b : null);
 
@@ -91,10 +95,12 @@ export function summary(site, opt = {}) {
   };
   // 工種の中で費目ごとに見る（労務費の超過が機械経費の余りで隠れないように）
   const over = compare(site, 'both').filter((r) => r.budget > 0 && r.actual > r.budget);
-  const noBudget = rows.filter((r) => r.budget === 0 && r.actual > 0);
+  const noBudget = rows.filter((r) => r.budget === 0 && r.actual > 0 && !isUnassigned(r.key));
+  const un = (site.costs || []).filter((c) => isUnassigned(c.kousyu));
   if (budget && actual > budget) s.alerts.push({ level: 'bad', text: `予算を ${fmt(actual - budget)} 円超えています` });
   else if (consumption != null && consumption * 100 >= warnRate) s.alerts.push({ level: 'warn', text: `予算の ${pct(consumption)} を使っています` });
   if (over.length) s.alerts.push({ level: 'bad', text: `予算超過：${over.map((r) => r.key).join('、')}` });
+  if (un.length) s.alerts.push({ level: 'warn', text: `工種が未振分の原価が ${un.length} 件（${fmt(un.reduce((a, c) => a + lineAmount(c), 0))} 円）あります。「原価入力」でまとめて振り分けられます` });
   if (noBudget.length) s.alerts.push({ level: 'warn', text: `予算のない工種に原価：${noBudget.map((r) => r.key).join('、')}` });
   if (progress != null && consumption != null && consumption * 100 - progress >= 10) {
     s.alerts.push({ level: 'warn', text: `原価が出来高より先に進んでいます（原価 ${pct(consumption)}／出来高 ${progress}%）` });

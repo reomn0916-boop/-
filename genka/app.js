@@ -124,7 +124,7 @@ function menu(title, items) {
 
 /* ---------- 画面の切り替え（#/ … 一覧、#/s/ID/タブ … 現場） ---------- */
 const TABS = [['over', '概要'], ['budget', '実行予算'], ['cost', '原価入力'], ['cmp', '予実対比'], ['month', '月別']];
-const ui = { filter: 'active', cmpBy: 'kousyu', costMonth: '', costKousyu: '' };
+const ui = { filter: 'active', cmpBy: 'kousyu', costMonth: '', costKousyu: '', sel: null }; // sel: まとめて直すときに選んだ原価の id（Set）
 
 function route() {
   const [, kind, id, tab] = location.hash.split('/');
@@ -140,7 +140,7 @@ function route() {
 }
 const go = (h) => { if (location.hash === h) route(); else location.hash = h; };
 const rerender = () => { save(); route(); };
-window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { ui.sel = null; route(); window.scrollTo(0, 0); });
 $('#btnBack').onclick = () => go('#/');
 $('#subtabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) go(`#/s/${location.hash.split('/')[2]}/${b.dataset.tab}`); };
 
@@ -280,9 +280,16 @@ function renderCost(s) {
   const costs = s.costs || [];
   const months = [...new Set(costs.map((c) => String(c.date || '').slice(0, 7)))].sort().reverse();
   const ks = kousyuList(s);
-  const shown = costs.filter((c) => (!ui.costMonth || String(c.date || '').startsWith(ui.costMonth)) && (!ui.costKousyu || c.kousyu === ui.costKousyu))
+  const un = costs.filter((c) => C.isUnassigned(c.kousyu));
+  const kOk = (c) => !ui.costKousyu || (ui.costKousyu === '__un' ? C.isUnassigned(c.kousyu) : c.kousyu === ui.costKousyu);
+  const shown = costs.filter((c) => (!ui.costMonth || String(c.date || '').startsWith(ui.costMonth)) && kOk(c))
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const tot = shown.reduce((a, c) => a + C.lineAmount(c), 0);
+  const sel = ui.sel;
+  if (sel) for (const id of [...sel]) if (!costs.some((c) => c.id === id)) sel.delete(id);
+  const picked = sel ? costs.filter((c) => sel.has(c.id)) : [];
+  const allOn = sel && shown.length && shown.every((c) => sel.has(c.id));
+  const ck = (c) => (sel ? `<input type="checkbox" tabindex="-1" ${sel.has(c.id) ? 'checked' : ''} aria-label="選ぶ">` : '');
   $('#view').innerHTML = `
     <div class="card noprint">
       <h2>原価を入れる</h2>
@@ -294,19 +301,27 @@ function renderCost(s) {
       </div>
       <p class="small muted" style="margin:8px 0 0">金額は税抜で入れます。工種は実行予算と同じ名前にすると予実対比に並びます。${s.link ? `<br>案件ボードの「${esc(s.link.name)}」とつながっています（最後の取り込み ${esc(String(s.link.at || '').slice(0, 10))}）。` : ''}</p>
     </div>
+    ${un.length && !sel ? `<div class="alert warn noprint row"><span class="sp">！ 工種が未振分の原価が ${un.length} 件（${C.fmt(un.reduce((a, c) => a + C.lineAmount(c), 0))} 円）あります</span><button class="btn sm" data-act="sortOut">まとめて振り分ける</button></div>` : ''}
     <div class="card">
-      <h2>原価の一覧<span class="sp"></span><span class="small muted">${shown.length} 件　合計 ${C.fmt(tot)} 円</span></h2>
+      <h2>原価の一覧<span class="sp"></span><span class="small muted">${shown.length} 件　合計 ${C.fmt(tot)} 円</span>
+        ${costs.length && !sel ? '<button class="btn sm noprint" data-act="selStart">まとめて直す</button>' : ''}</h2>
       <div class="row noprint" style="margin-bottom:8px">
         <select class="sel" data-f="costMonth"><option value="">すべての月</option>${months.map((m) => `<option ${m === ui.costMonth ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>
-        <select class="sel" data-f="costKousyu"><option value="">すべての工種</option>${ks.map((k) => `<option ${k === ui.costKousyu ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
+        <select class="sel" data-f="costKousyu"><option value="">すべての工種</option>${un.length ? `<option value="__un" ${ui.costKousyu === '__un' ? 'selected' : ''}>未振分だけ（${un.length}）</option>` : ''}${ks.filter((k) => !C.isUnassigned(k)).map((k) => `<option ${k === ui.costKousyu ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
+        ${sel ? `<span class="sp"></span><button class="btn sm" data-act="selAll">${allOn ? '表示中を全部外す' : `表示中の ${shown.length} 件を全部選ぶ`}</button>` : ''}
       </div>
-      ${shown.length ? `<div class="clist">${shown.map((c) => `<div class="ci" data-cline="${c.id}"><div class="ci-l"><div>${c.src ? '<span class="tag">ボード</span> ' : ''}${esc(c.name || c.himoku)}${c.vendor ? `<span class="muted">・${esc(c.vendor)}</span>` : ''}</div>
-          <div class="small muted">${esc(c.date)}　${esc(c.kousyu)}／${esc(c.himoku)}${c.qty ? `　${Number(c.qty).toLocaleString('ja-JP')}${esc(c.unit || '')}×${C.fmt(c.price)}` : ''}</div></div><div class="num">${C.fmt(C.lineAmount(c))}</div></div>`).join('')}</div>
-        <div class="tw wide"><table><tr><th>日付</th><th>工種</th><th>費目</th><th>支払先</th><th>内容</th><th class="num">数量</th><th class="num">単価</th><th class="num">金額</th></tr>
-        ${shown.map((c) => `<tr class="click" data-cline="${c.id}"><td class="small">${esc(c.date)}</td><td>${esc(c.kousyu)}</td><td class="small muted">${esc(c.himoku)}</td><td>${esc(c.vendor)}</td><td>${c.src ? '<span class="tag" title="案件ボードから取り込んだ行">ボード</span> ' : ''}${esc(c.name)}</td>
+      ${shown.length ? `<div class="clist ${sel ? 'selecting' : ''}">${shown.map((c) => `<div class="ci ${sel && sel.has(c.id) ? 'on' : ''}" data-cline="${c.id}">${ck(c)}<div class="ci-l"><div>${c.src ? '<span class="tag">ボード</span> ' : ''}${esc(c.name || c.himoku)}${c.vendor ? `<span class="muted">・${esc(c.vendor)}</span>` : ''}</div>
+          <div class="small muted">${esc(c.date)}　${C.isUnassigned(c.kousyu) ? '<span class="tag warn">未振分</span>' : esc(c.kousyu)}／${esc(c.himoku)}${c.qty ? `　${Number(c.qty).toLocaleString('ja-JP')}${esc(c.unit || '')}×${C.fmt(c.price)}` : ''}</div></div><div class="num">${C.fmt(C.lineAmount(c))}</div></div>`).join('')}</div>
+        <div class="tw wide"><table><tr>${sel ? '<th></th>' : ''}<th>日付</th><th>工種</th><th>費目</th><th>支払先</th><th>内容</th><th class="num">数量</th><th class="num">単価</th><th class="num">金額</th></tr>
+        ${shown.map((c) => `<tr class="click ${sel && sel.has(c.id) ? 'on' : ''}" data-cline="${c.id}">${sel ? `<td>${ck(c)}</td>` : ''}<td class="small">${esc(c.date)}</td><td>${C.isUnassigned(c.kousyu) ? '<span class="tag warn">未振分</span>' : esc(c.kousyu)}</td><td class="small muted">${esc(c.himoku)}</td><td>${esc(c.vendor)}</td><td>${c.src ? '<span class="tag" title="案件ボードから取り込んだ行">ボード</span> ' : ''}${esc(c.name)}</td>
           <td class="num small">${c.qty === '' || c.qty == null ? '' : `${Number(c.qty).toLocaleString('ja-JP')}${esc(c.unit || '')}`}</td><td class="num small">${c.price === '' || c.price == null ? '' : C.fmt(c.price)}</td><td class="num">${C.fmt(C.lineAmount(c))}</td></tr>`).join('')}
-        </table></div>` : '<p class="muted">まだ原価がありません。</p>'}
-    </div>`;
+        </table></div>` : `<p class="muted">${costs.length ? 'この絞り込みに合う原価はありません。' : 'まだ原価がありません。'}</p>`}
+    </div>
+    ${sel ? `<div class="selbar noprint"><span class="sp"><b>${picked.length}</b> 件を選択<span class="muted">（${C.fmt(picked.reduce((a, c) => a + C.lineAmount(c), 0))} 円）</span></span>
+      <button class="btn sm primary" data-act="bulkKousyu" ${picked.length ? '' : 'disabled'}>工種を変える</button>
+      <button class="btn sm" data-act="bulkHimoku" ${picked.length ? '' : 'disabled'}>費目を変える</button>
+      <button class="btn sm danger" data-act="bulkDel" ${picked.length ? '' : 'disabled'}>削除</button>
+      <button class="btn sm" data-act="selEnd">終わる</button></div>` : ''}`;
 }
 
 /* ---------- 予実対比 ---------- */
@@ -443,6 +458,47 @@ const ACTS = {
   async impBudget() { await importCSV('budget'); },
   async impCost() { await importCSV('costs'); },
   impBoard() { return importBoard(cur()); },
+  sortOut() { ui.costKousyu = '__un'; ui.costMonth = ''; ui.sel = new Set(cur().costs.filter((c) => C.isUnassigned(c.kousyu)).map((c) => c.id)); route(); },
+  selStart() { ui.sel = new Set(); route(); },
+  selEnd() { ui.sel = null; if (ui.costKousyu === '__un') ui.costKousyu = ''; route(); },
+  selAll() {
+    const s = cur(); const kOk = (c) => !ui.costKousyu || (ui.costKousyu === '__un' ? C.isUnassigned(c.kousyu) : c.kousyu === ui.costKousyu);
+    const shown = s.costs.filter((c) => (!ui.costMonth || String(c.date || '').startsWith(ui.costMonth)) && kOk(c));
+    const allOn = shown.every((c) => ui.sel.has(c.id));
+    shown.forEach((c) => (allOn ? ui.sel.delete(c.id) : ui.sel.add(c.id))); route();
+  },
+  async bulkKousyu() {
+    const s = cur(); const picked = s.costs.filter((c) => ui.sel.has(c.id));
+    const inBudget = [...new Set(s.budget.map((l) => l.kousyu).filter(Boolean))];
+    const others = kousyuList(s).filter((k) => !inBudget.includes(k) && !C.isUnassigned(k));
+    const opts = [...inBudget, ...others];
+    const v = await form(`${picked.length} 件の工種を変える`, [
+      ...(opts.length ? [{ k: 'k', lb: '工種（実行予算にある工種が先頭）', type: 'select', opts: ['', ...opts] }] : []),
+      { k: 'nk', lb: opts.length ? 'または新しい工種' : '工種', list: [] },
+      { type: 'note', html: `合計 ${C.fmt(picked.reduce((a, c) => a + C.lineAmount(c), 0))} 円。案件ボードから取り込んだ行も、次の取り込みでこの工種のまま残ります。` },
+    ], {}, { ok: '変える' });
+    if (!v) return;
+    const k = (v.nk || v.k || '').trim();
+    if (!k) return toast('工種を選ぶか入れてください');
+    picked.forEach((c) => { c.kousyu = k; });
+    ui.sel = new Set();
+    if (ui.costKousyu === '__un' && !s.costs.some((c) => C.isUnassigned(c.kousyu))) { ui.costKousyu = ''; ui.sel = null; }
+    rerender(); toast(`${picked.length} 件を「${k}」にしました`);
+  },
+  async bulkHimoku() {
+    const s = cur(); const picked = s.costs.filter((c) => ui.sel.has(c.id));
+    const v = await form(`${picked.length} 件の費目を変える`, [{ k: 'h', lb: '費目', type: 'select', opts: C.HIMOKU }], {}, { ok: '変える' });
+    if (!v) return;
+    picked.forEach((c) => { c.himoku = v.h; }); ui.sel = new Set();
+    rerender(); toast(`${picked.length} 件を「${v.h}」にしました`);
+  },
+  async bulkDel() {
+    const s = cur(); const picked = s.costs.filter((c) => ui.sel.has(c.id));
+    const fromBoard = picked.filter((c) => c.src).length;
+    if (!(await confirmBox(`${picked.length} 件の原価を削除します${fromBoard ? `（案件ボードから取り込んだ ${fromBoard} 件は、次の取り込みでまた入ります）` : ''}`))) return;
+    s.costs = s.costs.filter((c) => !ui.sel.has(c.id)); ui.sel = new Set();
+    rerender(); toast(`${picked.length} 件を削除しました`);
+  },
   expBudget() {
     const s = cur();
     download(`実行予算_${s.name}.csv`, C.toCSV([C.BUDGET_COLS, ...s.budget.map((l) => [l.kousyu, l.himoku, l.name, l.spec, l.qty, l.unit, l.price, C.lineAmount(l), l.note])]));
@@ -534,7 +590,9 @@ document.addEventListener('click', (e) => {
   const fl = t.closest('[data-filter]'); if (fl) { ui.filter = fl.dataset.filter; return route(); }
   const cm = t.closest('[data-cmp]'); if (cm) { ui.cmpBy = cm.dataset.cmp; return route(); }
   const b = t.closest('[data-bline]'); if (b) return ACTS.addBudget(b.dataset.bline);
-  const c = t.closest('[data-cline]'); if (c) return ACTS.addCost(c.dataset.cline);
+  const c = t.closest('[data-cline]');
+  if (c && ui.sel) { const id = c.dataset.cline; if (ui.sel.has(id)) ui.sel.delete(id); else ui.sel.add(id); return route(); }
+  if (c) return ACTS.addCost(c.dataset.cline);
   const p = t.closest('[data-prog]'); if (p) return ACTS.addProg(p.dataset.prog);
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-open]')) e.target.click(); });

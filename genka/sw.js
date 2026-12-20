@@ -1,5 +1,5 @@
 // 現場原価のオフライン用キャッシュ。画面のファイルを変えたら VERSION を上げる
-const VERSION = 'genka-v2';
+const VERSION = 'genka-v3';
 const FILES = ['./', './index.html', './app.css', './app.js', './calc.js', './link.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (e) => {
