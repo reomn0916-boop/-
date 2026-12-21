@@ -865,6 +865,18 @@
 "mode": "loose"
 },
 {
+"date": "2026-12-18",
+"code": "6861",
+"name": "キーエンス",
+"setup": "pullback",
+"score": 79.6,
+"entry": 15380,
+"stop": 15055,
+"target": 15920,
+"src": "live",
+"mode": "loose"
+},
+{
 "date": "2026-10-22",
 "code": "6988",
 "name": "日東電工",
