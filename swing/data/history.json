@@ -997,6 +997,30 @@
 "mode": "loose"
 },
 {
+"date": "2026-12-21",
+"code": "6988",
+"name": "日東電工",
+"setup": "pullback",
+"score": 77.2,
+"entry": 3648,
+"stop": 3465,
+"target": 4013,
+"src": "live",
+"mode": "loose"
+},
+{
+"date": "2026-12-21",
+"code": "9434",
+"name": "ソフトバンク",
+"setup": "pullback",
+"score": 75.7,
+"entry": 249.2,
+"stop": 238.9,
+"target": 269.8,
+"src": "live",
+"mode": "loose"
+},
+{
 "date": "2026-10-22",
 "code": "6988",
 "name": "日東電工",
