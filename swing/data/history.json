@@ -1117,6 +1117,42 @@
 "mode": "loose"
 },
 {
+"date": "2026-12-22",
+"code": "7203",
+"name": "トヨタ自動車",
+"setup": "pullback",
+"score": 82.0,
+"entry": 3573,
+"stop": 3355,
+"target": 4009,
+"src": "live",
+"mode": "loose"
+},
+{
+"date": "2026-12-22",
+"code": "7270",
+"name": "SUBARU",
+"setup": "pullback",
+"score": 81.8,
+"entry": 2898,
+"stop": 2733,
+"target": 3230,
+"src": "live",
+"mode": "loose"
+},
+{
+"date": "2026-12-22",
+"code": "4568",
+"name": "第一三共",
+"setup": "pullback",
+"score": 78.4,
+"entry": 2998,
+"stop": 2800,
+"target": 3395,
+"src": "live",
+"mode": "loose"
+},
+{
 "date": "2026-10-22",
 "code": "6988",
 "name": "日東電工",
