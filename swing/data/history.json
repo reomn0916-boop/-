@@ -1297,6 +1297,78 @@
 "mode": "loose"
 },
 {
+"date": "2026-12-23",
+"code": "7203",
+"name": "トヨタ自動車",
+"setup": "pullback",
+"score": 93.6,
+"entry": 3595,
+"stop": 3362,
+"target": 4060,
+"src": "live",
+"mode": "loose"
+},
+{
+"date": "2026-12-23",
+"code": "1802",
+"name": "大林組",
+"setup": "pullback",
+"score": 86.0,
+"entry": 3599,
+"stop": 3358,
+"target": 4080,
+"src": "live",
+"mode": "loose"
+},
+{
+"date": "2026-12-23",
+"code": "4568",
+"name": "第一三共",
+"setup": "pullback",
+"score": 84.5,
+"entry": 3010,
+"stop": 2800,
+"target": 3431,
+"src": "live",
+"mode": "loose"
+},
+{
+"date": "2026-12-23",
+"code": "7974",
+"name": "任天堂",
+"setup": "pullback",
+"score": 82.2,
+"entry": 9220,
+"stop": 8475,
+"target": 10715,
+"src": "live",
+"mode": "loose"
+},
+{
+"date": "2026-12-23",
+"code": "3659",
+"name": "ネクソン",
+"setup": "pullback",
+"score": 78.4,
+"entry": 3417,
+"stop": 3182,
+"target": 3887,
+"src": "live",
+"mode": "loose"
+},
+{
+"date": "2026-12-23",
+"code": "4507",
+"name": "塩野義製薬",
+"setup": "pullback",
+"score": 75.1,
+"entry": 3299,
+"stop": 3178,
+"target": 3541,
+"src": "live",
+"mode": "loose"
+},
+{
 "date": "2026-10-22",
 "code": "6988",
 "name": "日東電工",
