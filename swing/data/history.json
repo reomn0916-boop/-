@@ -25,6 +25,18 @@
 "mode": "strict"
 },
 {
+"date": "2026-12-24",
+"code": "7741",
+"name": "HOYA",
+"setup": "pullback",
+"score": 72.1,
+"entry": 24740,
+"stop": 24455,
+"target": 25940,
+"src": "live",
+"mode": "strict"
+},
+{
 "date": "2026-12-02",
 "code": "8113",
 "name": "ユニ・チャーム",
@@ -1485,6 +1497,30 @@
 "entry": 3446,
 "stop": 3182,
 "target": 3974,
+"src": "live",
+"mode": "loose"
+},
+{
+"date": "2026-12-24",
+"code": "9531",
+"name": "東京ガス",
+"setup": "pullback",
+"score": 78.8,
+"entry": 7085,
+"stop": 6765,
+"target": 7735,
+"src": "live",
+"mode": "loose"
+},
+{
+"date": "2026-12-24",
+"code": "8802",
+"name": "三菱地所",
+"setup": "pullback",
+"score": 77.6,
+"entry": 4301,
+"stop": 4054,
+"target": 4795,
 "src": "live",
 "mode": "loose"
 },
