@@ -1813,6 +1813,42 @@
 "mode": "loose"
 },
 {
+"date": "2026-12-28",
+"code": "5108",
+"name": "ブリヂストン",
+"setup": "pullback",
+"score": 82.2,
+"entry": 4421,
+"stop": 4313,
+"target": 4638,
+"src": "live",
+"mode": "loose"
+},
+{
+"date": "2026-12-28",
+"code": "5401",
+"name": "日本製鉄",
+"setup": "pullback",
+"score": 81.5,
+"entry": 715.3,
+"stop": 681.3,
+"target": 783.3,
+"src": "live",
+"mode": "loose"
+},
+{
+"date": "2026-12-28",
+"code": "7203",
+"name": "トヨタ自動車",
+"setup": "pullback",
+"score": 81.3,
+"entry": 3551,
+"stop": 3320,
+"target": 4012,
+"src": "live",
+"mode": "loose"
+},
+{
 "date": "2026-10-22",
 "code": "6988",
 "name": "日東電工",
