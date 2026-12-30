@@ -1981,6 +1981,30 @@
 "mode": "loose"
 },
 {
+"date": "2026-12-29",
+"code": "8766",
+"name": "東京海上HD",
+"setup": "pullback",
+"score": 82.8,
+"entry": 588.4,
+"stop": 582.1,
+"target": 607.1,
+"src": "live",
+"mode": "loose"
+},
+{
+"date": "2026-12-29",
+"code": "4704",
+"name": "トレンドマイクロ",
+"setup": "pullback",
+"score": 79.4,
+"entry": 8230,
+"stop": 7850,
+"target": 8995,
+"src": "live",
+"mode": "loose"
+},
+{
 "date": "2026-10-22",
 "code": "6988",
 "name": "日東電工",
