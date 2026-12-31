@@ -2005,6 +2005,42 @@
 "mode": "loose"
 },
 {
+"date": "2026-12-30",
+"code": "7203",
+"name": "トヨタ自動車",
+"setup": "pullback",
+"score": 84.1,
+"entry": 3627,
+"stop": 3408,
+"target": 4066,
+"src": "live",
+"mode": "loose"
+},
+{
+"date": "2026-12-30",
+"code": "8725",
+"name": "MS&AD",
+"setup": "pullback",
+"score": 78.3,
+"entry": 5380,
+"stop": 5280,
+"target": 5590,
+"src": "live",
+"mode": "loose"
+},
+{
+"date": "2026-12-30",
+"code": "9531",
+"name": "東京ガス",
+"setup": "pullback",
+"score": 77.9,
+"entry": 7225,
+"stop": 6975,
+"target": 7715,
+"src": "live",
+"mode": "loose"
+},
+{
 "date": "2026-10-22",
 "code": "6988",
 "name": "日東電工",
